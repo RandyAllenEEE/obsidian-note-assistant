@@ -1,4 +1,5 @@
-import { settingsWriter, watchExit, reportApplyError } from "./utils/settings/lifecycle";
+import { fieldsFor, settingsOf } from "./utils/settings/fields";
+import { observe, settingsWriter, watchExit, reportApplyError } from "./utils/settings/lifecycle";
 import { App, Plugin, Setting } from 'obsidian';
 import { ManagedNumberRecord, normalizeSettings, NoteAssistantSettings, NumberingModule } from './settings';
 import { SearchableTab, SettingsTree } from './searchable-settings';
@@ -46,12 +47,12 @@ export default class NoteAssistantPlugin extends Plugin {
 
         this.registerEvent(
             this.app.vault.on('rename', async (file, oldPath) => {
-                await this.moveOwnership(oldPath, file.path);
+                await this.moveOwnership(oldPath, file.path).catch(reportApplyError);
             })
         );
         this.registerEvent(
             this.app.vault.on('delete', async (file) => {
-                await this.removeOwnership(file.path);
+                await this.removeOwnership(file.path).catch(reportApplyError);
             })
         );
 
@@ -171,19 +172,15 @@ class NoteAssistantSettingsTab extends SearchableTab {
                 ? containerEl.group(containerEl.items, 'general')
                 : createSettingsList(containerEl);
 
-        rows(general).field(
-            'settings.refreshInterval',
-            'settings.refreshIntervalDescription',
-            { type: 'text', placeholder: '1000' },
-            () => String(this.plugin.settings.refreshInterval),
-            async (value) => {
-                const interval = parseInt(value);
-                if (!isNaN(interval) && interval > 0) {
-                    this.plugin.settings.refreshInterval = interval;
-                    await this.plugin.saveSettings();
-                }
-            }
-        );
+        fieldsFor(rows(general), settingsOf(this.plugin)).field({
+            name: 'settings.refreshInterval',
+            desc: 'settings.refreshIntervalDescription',
+            control: { type: 'text', placeholder: '1000' },
+            path: "refreshInterval",
+            fromStorage: String,
+            toStorage: value => parseInt(value),
+            validate: value => parseInt(value) > 0
+        });
 
         // MyHeadings Section
         this.addPluginSection(
@@ -193,6 +190,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
             async (value) => {
                 this.plugin.settings.myHeadings.enabled = value;
                 await this.plugin.saveSettings();
+                if (this.plugin.settingsWriter.isClosed() || this.plugin.settings.myHeadings.enabled !== value) return;
 
                 this.plugin.autoNumberingController.settingsChanged();
             },
@@ -209,6 +207,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
             async (value) => {
                 this.plugin.settings.myFormulas.enabled = value;
                 await this.plugin.saveSettings();
+                if (this.plugin.settingsWriter.isClosed() || this.plugin.settings.myFormulas.enabled !== value) return;
 
                 this.plugin.autoNumberingController.settingsChanged();
             },
@@ -263,10 +262,10 @@ class NoteAssistantSettingsTab extends SearchableTab {
         toggleContainer.onclick = (e) => e.stopPropagation();
 
         const toggleSetting = new Setting(toggleContainer).addToggle((toggle) =>
-            toggle.setValue(isEnabled()).onChange(async (value) => {
+            toggle.setValue(isEnabled()).onChange(observe(async (value) => {
                 await onToggle(value);
                 this.display();
-            })
+            }))
         );
         // Remove default setting padding/border to fit in header
         toggleSetting.settingEl.style.border = 'none';

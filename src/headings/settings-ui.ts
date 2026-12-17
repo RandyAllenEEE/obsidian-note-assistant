@@ -1,3 +1,5 @@
+import { observe } from "../utils/settings/lifecycle";
+import { fieldsFor, settingsOf } from "../utils/settings/fields";
 import { rows, type Target } from '../setting-rows';
 import { HeadingsManager } from './manager';
 import { t } from '../i18n/helpers';
@@ -153,23 +155,19 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
             dropdown
                 .addOptions(headingOptions)
                 .setValue(String(settings.limitHeadingFrom))
-                .onChange(async (value) => {
+                .onChange(observe(async (value) => {
                     settings.limitHeadingFrom = Number(value);
                     await manager.plugin.saveSettings();
-                });
+                }));
         });
     });
 
-    rows(shifterContent).field(
-        'shifter.overrideTab',
-        'shifter.overrideTabDescription',
-        { type: 'toggle' },
-        () => settings.overrideTab,
-        async (value) => {
-            settings.overrideTab = value;
-            await manager.plugin.saveSettings();
-        }
-    );
+    fieldsFor(rows(shifterContent), settingsOf(manager.plugin)).field({
+        name: 'shifter.overrideTab',
+        desc: 'shifter.overrideTabDescription',
+        control: { type: 'toggle' },
+        path: "myHeadings.overrideTab"
+    });
 
     // Style to remove
     if ('field' in shifterContent)
@@ -181,26 +179,18 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
 
     if ('field' in shifterContent) shifterContent = shifterContent.section('shifter.beginning');
     else shifterContent.createEl('b', { text: t('shifter.beginning') });
-    rows(shifterContent).field(
-        'shifter.unorderedList',
-        'shifter.unorderedListExample',
-        { type: 'toggle' },
-        () => settings.styleToRemove?.beginning?.ul,
-        async (value) => {
-            settings.styleToRemove.beginning.ul = value;
-            await manager.plugin.saveSettings();
-        }
-    );
-    rows(shifterContent).field(
-        'shifter.orderedList',
-        'shifter.orderedListExample',
-        { type: 'toggle' },
-        () => settings.styleToRemove?.beginning?.ol,
-        async (value) => {
-            settings.styleToRemove.beginning.ol = value;
-            await manager.plugin.saveSettings();
-        }
-    );
+    fieldsFor(rows(shifterContent), settingsOf(manager.plugin)).field({
+        name: 'shifter.unorderedList',
+        desc: 'shifter.unorderedListExample',
+        control: { type: 'toggle' },
+        path: "myHeadings.styleToRemove.beginning.ul"
+    });
+    fieldsFor(rows(shifterContent), settingsOf(manager.plugin)).field({
+        name: 'shifter.orderedList',
+        desc: 'shifter.orderedListExample',
+        control: { type: 'toggle' },
+        path: "myHeadings.styleToRemove.beginning.ol"
+    });
     rows(shifterContent).field(
         'shifter.userDefined',
         'shifter.regexDescription',
@@ -214,26 +204,18 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
 
     if ('field' in shifterContent) shifterContent = shifterContent.section('shifter.surrounding');
     else shifterContent.createEl('b', { text: t('shifter.surrounding') });
-    rows(shifterContent).field(
-        'shifter.bold',
-        'shifter.boldExample',
-        { type: 'toggle' },
-        () => settings.styleToRemove?.surrounding?.bold,
-        async (value) => {
-            settings.styleToRemove.surrounding.bold = value;
-            await manager.plugin.saveSettings();
-        }
-    );
-    rows(shifterContent).field(
-        'shifter.italic',
-        'shifter.italicExample',
-        { type: 'toggle' },
-        () => settings.styleToRemove?.surrounding?.italic,
-        async (value) => {
-            settings.styleToRemove.surrounding.italic = value;
-            await manager.plugin.saveSettings();
-        }
-    );
+    fieldsFor(rows(shifterContent), settingsOf(manager.plugin)).field({
+        name: 'shifter.bold',
+        desc: 'shifter.boldExample',
+        control: { type: 'toggle' },
+        path: "myHeadings.styleToRemove.surrounding.bold"
+    });
+    fieldsFor(rows(shifterContent), settingsOf(manager.plugin)).field({
+        name: 'shifter.italic',
+        desc: 'shifter.italicExample',
+        control: { type: 'toggle' },
+        path: "myHeadings.styleToRemove.surrounding.italic"
+    });
     rows(shifterContent).field(
         'shifter.userDefined',
         'shifter.regexDescription',
@@ -247,10 +229,9 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
 
     if ('field' in shifterContent) shifterContent = shifterContent.section('shifter.list');
     else shifterContent.createEl('h3', { text: t('shifter.list') });
-    rows(shifterContent).field(
-        'shifter.childrenBehavior',
-        undefined,
-        {
+    fieldsFor(rows(shifterContent), settingsOf(manager.plugin)).field({
+        name: 'shifter.childrenBehavior',
+        control: {
             type: 'dropdown',
             options: {
                 'outdent to zero': t('shifter.outdentToZero'),
@@ -258,10 +239,6 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
                 noting: t('shifter.nothing')
             }
         },
-        () => settings.list.childrenBehavior,
-        (v: any) => {
-            settings.list.childrenBehavior = v;
-            return manager.plugin.saveSettings();
-        }
-    );
+        path: "myHeadings.list.childrenBehavior"
+    });
 }
