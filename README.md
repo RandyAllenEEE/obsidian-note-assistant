@@ -4,6 +4,10 @@ A comprehensive toolkit for structural document management in Obsidian, designed
 
 This plugin combines advanced heading management, automatic numbering, and formula indexing into a single, cohesive workflow.
 
+## What's New in v2.0.0
+
+Search for heading and formula options in Obsidian 1.13 and later. Existing numbering styles, per-note frontmatter and ownership records are preserved. Older Obsidian versions retain the existing settings page.
+
 ## Per-note frontmatter
 
 Numbering settings remain ordinary text properties so they render in Obsidian Properties. Existing compact values continue to work:

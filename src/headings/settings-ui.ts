@@ -113,12 +113,12 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
                 styleSelect.createEl('option', { value: key, text: label });
             });
             styleSelect.value = settings.headingStyles[i];
-            styleSelect.onchange = async () => {
+            styleSelect.onchange = observe(async () => {
                 const previous = snapshotHeadingNumberingConfig(settings);
                 settings.headingStyles[i] = styleSelect.value;
                 await manager.plugin.saveSettings();
                 manager.plugin.autoNumberingController.headingConfigurationChanged(previous);
-            };
+            });
 
             // Separator Dropdown
             const sepSelect = stylesContainer.createEl('select');
@@ -126,23 +126,23 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
                 sepSelect.createEl('option', { value: key, text: label });
             });
             sepSelect.value = settings.headingSeparators[i];
-            sepSelect.onchange = async () => {
+            sepSelect.onchange = observe(async () => {
                 const previous = snapshotHeadingNumberingConfig(settings);
                 settings.headingSeparators[i] = sepSelect.value;
                 await manager.plugin.saveSettings();
                 manager.plugin.autoNumberingController.headingConfigurationChanged(previous);
-            };
+            });
 
             // Start Value Input
             const startInput = stylesContainer.createEl('input', { type: 'text' });
             startInput.style.width = '100%';
             startInput.value = settings.headingStartValues[i];
-            startInput.onchange = async () => {
+            startInput.onchange = observe(async () => {
                 const previous = snapshotHeadingNumberingConfig(settings);
                 settings.headingStartValues[i] = startInput.value;
                 await manager.plugin.saveSettings();
                 manager.plugin.autoNumberingController.headingConfigurationChanged(previous);
-            };
+            });
         }
     }
     if (!('field' in containerEl)) containerEl.createEl('br');

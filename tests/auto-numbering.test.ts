@@ -225,6 +225,17 @@ describe('auto-numbering trigger boundaries', () => {
         );
     });
 
+    it('ignores late configuration callbacks after unloading', async () => {
+        const harness = createHarness();
+        harness.controller.onunload();
+        harness.controller.settingsChanged();
+        harness.controller.headingConfigurationChanged(harness.plugin.settings.myHeadings);
+        harness.controller.formulaConfigurationChanged(harness.plugin.settings.myFormulas);
+        await vi.runAllTimersAsync();
+        expect(harness.headingsManager.buildPlan).not.toHaveBeenCalled();
+        expect(harness.formulasManager.buildPlan).not.toHaveBeenCalled();
+    });
+
     it('passes the previous heading format only to the debounced configuration reconcile', async () => {
         const harness = createHarness();
         const previous = {

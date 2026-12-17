@@ -129,6 +129,7 @@ export class AutoNumberingController {
     }
 
     settingsChanged(): void {
+        if (!this.isLoaded) return;
         this.clearScheduledRuns();
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (!view?.file) return;
@@ -142,6 +143,7 @@ export class AutoNumberingController {
     }
 
     headingConfigurationChanged(previous: HeadingNumberingConfig): void {
+        if (!this.isLoaded) return;
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (!view?.file) return;
         const fm = this.app.metadataCache.getFileCache(view.file)?.frontmatter;
@@ -162,6 +164,7 @@ export class AutoNumberingController {
     }
 
     formulaConfigurationChanged(previous: FormulaNumberingConfig): void {
+        if (!this.isLoaded) return;
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (!view?.file) return;
         const fm = this.app.metadataCache.getFileCache(view.file)?.frontmatter;
@@ -231,7 +234,7 @@ export class AutoNumberingController {
         kind: ScheduledRunKind,
         delay = this.plugin.settings.refreshInterval,
     ): void {
-        if (!view.file) return;
+        if (!this.isLoaded || !view.file) return;
         const path = view.file.path;
         const key = `${path}\u0000${kind}`;
         const existing = this.scheduled.get(key);
@@ -253,7 +256,7 @@ export class AutoNumberingController {
         expectedPath: string,
         kind: ScheduledRunKind,
     ): Promise<void> {
-        if (!view.file || view.file.path !== expectedPath || this.isApplying) return;
+        if (!this.isLoaded || !view.file || view.file.path !== expectedPath || this.isApplying) return;
         if (!this.plugin.settings.myHeadings.enabled && !this.plugin.settings.myFormulas.enabled) {
             if (kind === 'config-change') this.pendingConfigContexts.delete(expectedPath);
             return;
