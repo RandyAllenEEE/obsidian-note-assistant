@@ -1,10 +1,8 @@
-import { App, Plugin, PluginSettingTab, Setting } from 'obsidian';
-import {
-    ManagedNumberRecord,
-    normalizeSettings,
-    NoteAssistantSettings,
-    NumberingModule,
-} from './settings';
+import { App, Plugin, Setting } from 'obsidian';
+import { ManagedNumberRecord, normalizeSettings, NoteAssistantSettings, NumberingModule } from './settings';
+import { SearchableTab, SettingsTree } from './searchable-settings';
+import { rows, type Target } from './setting-rows';
+import en from './i18n/locales/en';
 import { t } from './i18n/helpers';
 
 import { HeadingsManager } from './headings/manager';
@@ -32,19 +30,28 @@ export default class NoteAssistantPlugin extends Plugin {
         this.formulasManager = new FormulasManager(this.app, this);
 
         // Initialize Auto Controller
-        this.autoNumberingController = new AutoNumberingController(this.app, this, this.headingsManager, this.formulasManager);
+        this.autoNumberingController = new AutoNumberingController(
+            this.app,
+            this,
+            this.headingsManager,
+            this.formulasManager
+        );
 
         // Managers and listeners are registered once. Runtime gates enforce module switches.
         await this.headingsManager.onload();
         await this.formulasManager.onload();
         this.autoNumberingController.onload();
 
-        this.registerEvent(this.app.vault.on('rename', async (file, oldPath) => {
-            await this.moveOwnership(oldPath, file.path);
-        }));
-        this.registerEvent(this.app.vault.on('delete', async file => {
-            await this.removeOwnership(file.path);
-        }));
+        this.registerEvent(
+            this.app.vault.on('rename', async (file, oldPath) => {
+                await this.moveOwnership(oldPath, file.path);
+            })
+        );
+        this.registerEvent(
+            this.app.vault.on('delete', async (file) => {
+                await this.removeOwnership(file.path);
+            })
+        );
 
         // --- Centralized Command Registration ---
 
@@ -54,7 +61,7 @@ export default class NoteAssistantPlugin extends Plugin {
             name: t('command.configureHeadings'),
             callback: () => {
                 if (this.settings.myHeadings.enabled) this.headingsManager.openControlModal();
-            },
+            }
         });
 
         // Formulas
@@ -63,7 +70,7 @@ export default class NoteAssistantPlugin extends Plugin {
             name: t('command.configureFormulas'),
             callback: () => {
                 if (this.settings.myFormulas.enabled) this.formulasManager.openControlModal();
-            },
+            }
         });
 
         this.addSettingTab(new NoteAssistantSettingsTab(this.app, this));
@@ -94,7 +101,11 @@ export default class NoteAssistantPlugin extends Plugin {
         return [...(this.settings.ownership[module][filePath] ?? [])];
     }
 
-    async setOwnershipRecords(module: NumberingModule, filePath: string, records: ManagedNumberRecord[]): Promise<void> {
+    async setOwnershipRecords(
+        module: NumberingModule,
+        filePath: string,
+        records: ManagedNumberRecord[]
+    ): Promise<void> {
         const current = this.settings.ownership[module][filePath] ?? [];
         if (JSON.stringify(current) === JSON.stringify(records)) return;
         if (records.length === 0) delete this.settings.ownership[module][filePath];
@@ -129,7 +140,7 @@ export default class NoteAssistantPlugin extends Plugin {
     }
 }
 
-class NoteAssistantSettingsTab extends PluginSettingTab {
+class NoteAssistantSettingsTab extends SearchableTab {
     plugin: NoteAssistantPlugin;
 
     constructor(app: App, plugin: NoteAssistantPlugin) {
@@ -137,39 +148,51 @@ class NoteAssistantSettingsTab extends PluginSettingTab {
         this.plugin = plugin;
     }
 
+    protected defineSettings(): SettingsTree {
+        const tree = new SettingsTree(
+            (key) => t(key as keyof typeof en),
+            (key) => en[key as keyof typeof en]
+        );
+        this.renderSections(tree);
+        return tree;
+    }
     display(): void {
         const { containerEl } = this;
 
         containerEl.empty();
         containerEl.addClass('note-assistant-settings');
+        this.renderSections(containerEl);
+    }
+    private renderSections(containerEl: HTMLElement | SettingsTree) {
+        const general =
+            'page' in containerEl
+                ? containerEl.group(containerEl.items, 'general')
+                : createSettingsList(containerEl);
 
-        const general = createSettingsList(containerEl);
-
-        new Setting(general)
-            .setName(t('settings.refreshInterval'))
-            .setDesc(t('settings.refreshIntervalDescription'))
-            .addText(text => text
-                .setPlaceholder('1000')
-                .setValue(String(this.plugin.settings.refreshInterval))
-                .onChange(async (value) => {
-                    const interval = parseInt(value);
-                    if (!isNaN(interval) && interval > 0) {
-                        this.plugin.settings.refreshInterval = interval;
-                        await this.plugin.saveSettings();
-                    }
-                }));
+        rows(general).field(
+            'settings.refreshInterval',
+            'settings.refreshIntervalDescription',
+            { type: 'text', placeholder: '1000' },
+            () => String(this.plugin.settings.refreshInterval),
+            async (value) => {
+                const interval = parseInt(value);
+                if (!isNaN(interval) && interval > 0) {
+                    this.plugin.settings.refreshInterval = interval;
+                    await this.plugin.saveSettings();
+                }
+            }
+        );
 
         // MyHeadings Section
         this.addPluginSection(
             containerEl,
-            t('module.headings'),
+            'module.headings',
             this.plugin.settings.myHeadings.enabled,
             async (value) => {
                 this.plugin.settings.myHeadings.enabled = value;
                 await this.plugin.saveSettings();
 
                 this.plugin.autoNumberingController.settingsChanged();
-                this.display();
             },
             (el) => {
                 renderHeadingsSettings(el, this.plugin.headingsManager);
@@ -179,28 +202,52 @@ class NoteAssistantSettingsTab extends PluginSettingTab {
         // MyFormulas Section
         this.addPluginSection(
             containerEl,
-            t('module.formulas'),
+            'module.formulas',
             this.plugin.settings.myFormulas.enabled,
             async (value) => {
                 this.plugin.settings.myFormulas.enabled = value;
                 await this.plugin.saveSettings();
 
                 this.plugin.autoNumberingController.settingsChanged();
-                this.display();
             },
             (el) => {
-                renderFormulasSettings(el, this.plugin.formulasManager);
+                renderFormulasSettings(
+                    el,
+                    this.plugin.formulasManager,
+                    'field' in el ? () => this.refreshSettings() : undefined
+                );
             }
         );
     }
 
     addPluginSection(
-        containerEl: HTMLElement,
-        title: string,
+        containerEl: HTMLElement | SettingsTree,
+        key: Parameters<typeof t>[0],
         isEnabled: boolean,
-        onToggle: (val: boolean) => void,
-        renderBody: (el: HTMLElement) => void
+        onToggle: (value: boolean) => Promise<void>,
+        renderBody: (target: Target) => void
     ) {
+        const title = t(key);
+        if ('page' in containerEl) {
+            const section = containerEl.group(containerEl.page(key), key);
+            const aliases: Record<string, string[]> = {
+                'module.headings': [t('headings.autoNumber'), t('shifter.title'), 'heading numbering'],
+                'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation']
+            };
+            section.field(
+                key,
+                undefined,
+                { type: 'toggle' },
+                () => isEnabled,
+                async (enabled) => {
+                    await onToggle(enabled);
+                    this.refreshSettings();
+                },
+                aliases[key]
+            );
+            if (isEnabled) renderBody(section);
+            return;
+        }
         const details = createSettingsList(containerEl).createEl('details', { cls: 'assistant-module-frame' });
         details.open = false;
 
@@ -213,10 +260,12 @@ class NoteAssistantSettingsTab extends PluginSettingTab {
         const toggleContainer = summary.createEl('div');
         toggleContainer.onclick = (e) => e.stopPropagation();
 
-        const toggleSetting = new Setting(toggleContainer)
-            .addToggle(toggle => toggle
-                .setValue(isEnabled)
-                .onChange(onToggle));
+        const toggleSetting = new Setting(toggleContainer).addToggle((toggle) =>
+            toggle.setValue(isEnabled).onChange(async (value) => {
+                await onToggle(value);
+                this.display();
+            })
+        );
         // Remove default setting padding/border to fit in header
         toggleSetting.settingEl.style.border = 'none';
         toggleSetting.settingEl.style.padding = '0';
