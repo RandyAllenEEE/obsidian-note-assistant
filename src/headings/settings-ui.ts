@@ -261,7 +261,7 @@ export function renderHeadingsSettings(containerEl: Target, manager: HeadingsMan
         () => settings.list.childrenBehavior,
         (v: any) => {
             settings.list.childrenBehavior = v;
-            manager.plugin.saveSettings();
+            return manager.plugin.saveSettings();
         }
     );
 }

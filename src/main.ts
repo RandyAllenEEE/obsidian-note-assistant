@@ -1,3 +1,4 @@
+import { settingsWriter, watchExit, reportApplyError } from "./utils/settings/lifecycle";
 import { App, Plugin, Setting } from 'obsidian';
 import { ManagedNumberRecord, normalizeSettings, NoteAssistantSettings, NumberingModule } from './settings';
 import { SearchableTab, SettingsTree } from './searchable-settings';
@@ -14,13 +15,14 @@ import { AutoNumberingController } from './auto-numbering';
 import { createSettingsList } from './settings-list';
 
 export default class NoteAssistantPlugin extends Plugin {
+    readonly settingsWriter = settingsWriter(this, () => this.settings, data => this.saveData(data));
     settings: NoteAssistantSettings;
     headingsManager: HeadingsManager;
     formulasManager: FormulasManager;
     autoNumberingController: AutoNumberingController;
-    private saveQueue: Promise<void> = Promise.resolve();
 
     async onload() {
+        watchExit(this, this.settingsWriter);
         console.log('Loading Note Assistant...');
         console.log('Loading Settings...');
         await this.loadSettings();
@@ -77,6 +79,7 @@ export default class NoteAssistantPlugin extends Plugin {
     }
 
     onunload() {
+        void this.settingsWriter.stop().catch(reportApplyError);
         console.log('Unloading Note Assistant...');
         this.headingsManager?.onunload();
         this.formulasManager?.onunload();
@@ -92,9 +95,8 @@ export default class NoteAssistantPlugin extends Plugin {
         }
     }
 
-    async saveSettings() {
-        this.saveQueue = this.saveQueue.catch(() => undefined).then(() => this.saveData(this.settings));
-        await this.saveQueue;
+    saveSettings(): Promise<void> {
+        return this.settingsWriter.request();
     }
 
     getOwnershipRecords(module: NumberingModule, filePath: string): ManagedNumberRecord[] {
@@ -187,7 +189,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
         this.addPluginSection(
             containerEl,
             'module.headings',
-            this.plugin.settings.myHeadings.enabled,
+            () => this.plugin.settings.myHeadings.enabled,
             async (value) => {
                 this.plugin.settings.myHeadings.enabled = value;
                 await this.plugin.saveSettings();
@@ -203,7 +205,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
         this.addPluginSection(
             containerEl,
             'module.formulas',
-            this.plugin.settings.myFormulas.enabled,
+            () => this.plugin.settings.myFormulas.enabled,
             async (value) => {
                 this.plugin.settings.myFormulas.enabled = value;
                 await this.plugin.saveSettings();
@@ -223,7 +225,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
     addPluginSection(
         containerEl: HTMLElement | SettingsTree,
         key: Parameters<typeof t>[0],
-        isEnabled: boolean,
+        isEnabled: () => boolean,
         onToggle: (value: boolean) => Promise<void>,
         renderBody: (target: Target) => void
     ) {
@@ -238,14 +240,14 @@ class NoteAssistantSettingsTab extends SearchableTab {
                 key,
                 undefined,
                 { type: 'toggle' },
-                () => isEnabled,
+                isEnabled,
                 async (enabled) => {
                     await onToggle(enabled);
                     this.refreshSettings();
                 },
                 aliases[key]
             );
-            if (isEnabled) renderBody(section);
+            if (isEnabled()) renderBody(section);
             return;
         }
         const details = createSettingsList(containerEl).createEl('details', { cls: 'assistant-module-frame' });
@@ -261,7 +263,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
         toggleContainer.onclick = (e) => e.stopPropagation();
 
         const toggleSetting = new Setting(toggleContainer).addToggle((toggle) =>
-            toggle.setValue(isEnabled).onChange(async (value) => {
+            toggle.setValue(isEnabled()).onChange(async (value) => {
                 await onToggle(value);
                 this.display();
             })
@@ -273,7 +275,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
 
         const content = details.createEl('div');
 
-        if (isEnabled) {
+        if (isEnabled()) {
             renderBody(content);
         } else {
             content.createEl('i', { text: t('settings.moduleDisabled') });
