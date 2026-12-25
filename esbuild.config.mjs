@@ -3,7 +3,7 @@ import process from "process";
 import builtins from 'builtin-modules';
 import fs from 'fs';
 
-const licenseNotices = ['LICENSE', 'licenses/Heading-Shifter-MIT.txt']
+const licenseNotices = ['LICENSE', 'licenses/Heading-Shifter-MIT.txt', 'licenses/Inline-TOC-MIT.txt']
     .map((file) => fs.readFileSync(file, 'utf8'))
     .join('\n\n')
     .replaceAll('*/', '* /');

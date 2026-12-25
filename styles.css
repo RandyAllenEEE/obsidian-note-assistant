@@ -224,3 +224,178 @@ div.number-headings-question {
   font-size: var(--font-ui-small);
   column-gap: var(--size-4-3);
 }
+
+/* Inline TOC 0.2.0, scoped to Note Assistant. */
+.na-inline-toc {
+  --inline-toc-indent: var(--size-4-4);
+  --inline-toc-gap: var(--size-2-1);
+  --inline-toc-bg: var(--background-secondary);
+  --inline-toc-border: var(--background-modifier-border);
+  --inline-toc-radius: var(--radius-m);
+  --inline-toc-link: var(--link-color);
+  --inline-toc-link-hover: var(--link-color-hover);
+  --inline-toc-active: var(--text-accent);
+  --inline-toc-number: var(--text-muted);
+  --inline-toc-font-size: var(--font-text-size);
+  font-size: var(--inline-toc-font-size);
+  margin-block: var(--size-4-2);
+}
+
+.na-inline-toc.is-framed {
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--inline-toc-border);
+  border-radius: var(--inline-toc-radius);
+  background-color: var(--inline-toc-bg);
+}
+
+.na-inline-toc.is-hidden {
+  display: none;
+}
+
+.na-inline-toc-header {
+  display: flex;
+  align-items: center;
+  gap: var(--inline-toc-gap);
+  font-weight: var(--font-semibold);
+}
+
+.na-inline-toc-toggle,
+.na-inline-toc-fold {
+  flex: none;
+  padding: 0;
+  width: var(--size-4-5);
+  height: var(--size-4-5);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.na-inline-toc-toggle .svg-icon,
+.na-inline-toc-fold .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.na-inline-toc-fold .svg-icon {
+  transition: transform 100ms ease-out;
+}
+
+.na-inline-toc-item.is-folded > .na-inline-toc-fold .svg-icon {
+  transform: rotate(-90deg);
+}
+
+.na-inline-toc-body {
+  margin-top: var(--inline-toc-gap);
+}
+
+.na-inline-toc-list {
+  margin: 0;
+  padding-inline-start: var(--inline-toc-indent);
+  list-style: none;
+}
+
+.na-inline-toc-body > .na-inline-toc-list {
+  padding-inline-start: var(--size-4-5);
+}
+
+.na-inline-toc-list.is-ordered {
+  list-style: decimal;
+}
+
+.na-inline-toc-item {
+  position: relative;
+  margin-block: var(--inline-toc-gap);
+}
+
+/* The bullet is drawn here so the fold button can take its place. */
+.na-inline-toc-list:not(.is-numbered):not(.is-ordered) > .na-inline-toc-item:not(.has-children)::before {
+  content: "\2022";
+  position: absolute;
+  inset-inline-start: calc(var(--size-4-4) * -1);
+  color: var(--text-faint);
+}
+
+.na-inline-toc-item > .na-inline-toc-fold {
+  position: absolute;
+  inset-inline-start: calc(var(--size-4-5) * -1 - 2px);
+  top: 0;
+}
+
+.na-inline-toc-list.is-ordered > .na-inline-toc-item > .na-inline-toc-fold {
+  inset-inline-start: calc(var(--size-4-8) * -1);
+}
+
+.na-inline-toc-link {
+  color: var(--inline-toc-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.na-inline-toc-link:hover {
+  color: var(--inline-toc-link-hover);
+  text-decoration: underline;
+}
+
+.na-inline-toc-link:focus-visible,
+.na-inline-toc-toggle:focus-visible,
+.na-inline-toc-fold:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.na-inline-toc-item.is-active > .na-inline-toc-link {
+  color: var(--inline-toc-active);
+  font-weight: var(--font-semibold);
+  border-inline-start: 2px solid var(--inline-toc-active);
+  padding-inline-start: var(--size-2-2);
+  margin-inline-start: calc(var(--size-2-2) * -1 - 2px);
+}
+
+.na-inline-toc-number {
+  color: var(--inline-toc-number);
+  font-variant-numeric: tabular-nums;
+}
+
+.na-inline-toc-inline .na-inline-toc-sep {
+  color: var(--text-faint);
+}
+
+.na-inline-toc-empty,
+.na-inline-toc-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+}
+
+.is-mobile .na-inline-toc-link,
+.is-mobile .na-inline-toc-toggle,
+.is-mobile .na-inline-toc-fold {
+  min-height: 32px;
+}
+
+.is-mobile .na-inline-toc-link {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-inline-toc-fold .svg-icon {
+    transition: none;
+  }
+}
+
+@media print {
+  .na-inline-toc.is-framed {
+    background: none;
+  }
+
+  .na-inline-toc-toggle,
+  .na-inline-toc-fold {
+    display: none;
+  }
+
+  .na-inline-toc-list[hidden],
+  .na-inline-toc-body[hidden] {
+    display: block;
+  }
+}

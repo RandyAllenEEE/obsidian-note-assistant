@@ -1,7 +1,7 @@
 {
     "name": "obsidian-note-assistant",
-    "version": "2.0.0",
-    "description": "A note content assistant plugin for Obsidian, providing heading numbering and formula numbering features.",
+    "version": "2.1.0",
+    "description": "Heading and formula numbering, structural editing and tables of contents for Obsidian.",
     "main": "main.js",
     "scripts": {
         "dev": "node esbuild.config.mjs",
@@ -15,7 +15,8 @@
         "plugin",
         "headings",
         "formulas",
-        "numbering"
+        "numbering",
+        "toc"
     ],
     "author": "Randy Allen <https://github.com/RandyAllenEEE>",
     "license": "MIT",

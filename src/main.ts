@@ -12,6 +12,8 @@ import { renderHeadingsSettings } from './headings/settings-ui';
 import { FormulasManager } from './formulas/manager';
 import { renderFormulasSettings } from './formulas/settings-ui';
 import { AutoNumberingController } from './auto-numbering';
+import { TocManager } from './toc/manager';
+import { renderTocSettings } from './toc/settings-ui';
 
 import { createSettingsList } from './settings-list';
 
@@ -21,6 +23,7 @@ export default class NoteAssistantPlugin extends Plugin {
     headingsManager: HeadingsManager;
     formulasManager: FormulasManager;
     autoNumberingController: AutoNumberingController;
+    tocManager: TocManager;
 
     async onload() {
         watchExit(this, this.settingsWriter);
@@ -31,6 +34,7 @@ export default class NoteAssistantPlugin extends Plugin {
         // Initialize Managers
         this.headingsManager = new HeadingsManager(this.app, this);
         this.formulasManager = new FormulasManager(this.app, this);
+        this.tocManager = new TocManager(this);
 
         // Initialize Auto Controller
         this.autoNumberingController = new AutoNumberingController(
@@ -44,6 +48,7 @@ export default class NoteAssistantPlugin extends Plugin {
         await this.headingsManager.onload();
         await this.formulasManager.onload();
         this.autoNumberingController.onload();
+        this.tocManager.onload();
 
         this.registerEvent(
             this.app.vault.on('rename', async (file, oldPath) => {
@@ -219,6 +224,20 @@ class NoteAssistantSettingsTab extends SearchableTab {
                 );
             }
         );
+
+        this.addPluginSection(
+            containerEl,
+            'module.toc',
+            () => this.plugin.settings.myToc.enabled,
+            async enabled => {
+                this.plugin.settings.myToc.enabled = enabled;
+                await this.plugin.saveSettings();
+                if (this.plugin.settingsWriter.isClosed() || this.plugin.settings.myToc.enabled !== enabled) return;
+                this.plugin.tocManager.settingsChanged();
+            },
+            el => renderTocSettings(el, this.plugin.tocManager, () =>
+                'field' in el ? this.refreshSettings() : this.display())
+        );
     }
 
     addPluginSection(
@@ -233,7 +252,8 @@ class NoteAssistantSettingsTab extends SearchableTab {
             const section = containerEl.group(containerEl.page(key), key);
             const aliases: Record<string, string[]> = {
                 'module.headings': [t('headings.autoNumber'), t('shifter.title'), 'heading numbering'],
-                'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation']
+                'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation'],
+                'module.toc': ['TOC', 'Inline TOC', 'table of contents', t('toc.command.insert')]
             };
             section.field(
                 key,

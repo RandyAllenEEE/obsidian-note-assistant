@@ -1,9 +1,9 @@
 {
 	"id": "obsidian-note-assistant",
 	"name": "Note Assistant",
-	"version": "2.0.0",
+	"version": "2.1.0",
 	"minAppVersion": "1.4.4",
-	"description": "Note content assistant providing heading numbering and formula numbering features.",
+	"description": "Manage heading and equation numbering, restructure sections and insert live or Markdown tables of contents.",
 	"author": "Randy Allen",
 	"authorUrl": "https://github.com/RandyAllenEEE",
 	"isDesktopOnly": false

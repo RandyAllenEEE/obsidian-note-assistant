@@ -1,3 +1,5 @@
+import { tocLineMask } from '../toc/headings';
+
 export interface TextEdit {
     from: number;
     to: number;
@@ -44,6 +46,7 @@ export function scanMarkdownLines(source: string, { ignorePipeLines = true } = {
     const lines: MarkdownLine[] = [];
     let offset = 0;
     const rawLines = source.split('\n');
+    const toc = source.includes('inline-toc') ? tocLineMask(rawLines) : [];
     let inFrontmatter = rawLines.length > 0 && rawLines[0].replace(/\r$/, '').trim() === '---';
     let frontmatterCanClose = false;
     let fenceChar = '';
@@ -56,7 +59,9 @@ export function scanMarkdownLines(source: string, { ignorePipeLines = true } = {
         const lineEnd = lineStart + text.length;
         let ignored = false;
 
-        if (inFrontmatter) {
+        if (toc[number]) {
+            ignored = true;
+        } else if (inFrontmatter) {
             ignored = true;
             if (frontmatterCanClose && /^(---|\.\.\.)\s*$/.test(text.trim())) inFrontmatter = false;
             frontmatterCanClose = true;

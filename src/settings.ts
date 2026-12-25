@@ -1,4 +1,5 @@
-// Settings type definitions for Note Assistant
+import { DEFAULT_TOC_SETTINGS, type Settings as TocSettings } from './toc/options';
+import { t } from './i18n/helpers';
 
 export type NumberingModule = 'headings' | 'formulas';
 
@@ -20,6 +21,7 @@ export interface NoteAssistantSettings {
     dataVersion: 2;
     myHeadings: MyHeadingsSettings;
     myFormulas: MyFormulasSettings;
+    myToc: TocSettings;
     refreshInterval: number;
     ownership: NumberingOwnershipStore;
 }
@@ -97,6 +99,7 @@ export const DEFAULT_SETTINGS: NoteAssistantSettings = {
     dataVersion: 2,
     myHeadings: DEFAULT_MY_HEADINGS_SETTINGS,
     myFormulas: DEFAULT_MY_FORMULAS_SETTINGS,
+    myToc: DEFAULT_TOC_SETTINGS,
     refreshInterval: 1000,
     ownership: DEFAULT_OWNERSHIP_STORE,
 };
@@ -145,6 +148,31 @@ function normalizeManagedRecords(value: unknown): Record<string, ManagedNumberRe
         if (records.length > 0) result[path] = records;
     }
     return result;
+}
+
+function normalizeToc(value: unknown): TocSettings {
+    const raw = isRecord(value) ? value : {};
+    const d = DEFAULT_TOC_SETTINGS;
+    const min = boundedInteger(raw.min, d.min, 1, 6);
+    return {
+        enabled: booleanValue(raw.enabled, d.enabled),
+        title: stringValue(raw.title, t('toc.defaultTitle')).replace(/[\r\n]/g, ' '),
+        min,
+        max: Math.max(min, boundedInteger(raw.max, d.max, 1, 6)),
+        style: raw.style === 'numbered' || raw.style === 'inline' ? raw.style : d.style,
+        format: raw.format === '1.' || raw.format === '1.2.' ? raw.format : d.format,
+        skipH1: raw.skipH1 === 'yes' || raw.skipH1 === 'no' ? raw.skipH1 : d.skipH1,
+        exclude: stringValue(raw.exclude, d.exclude).replace(/[\r\n]/g, ' '),
+        stripNumbers: booleanValue(raw.stripNumbers, d.stripNumbers),
+        highlight: booleanValue(raw.highlight, d.highlight),
+        startCollapsed: booleanValue(raw.startCollapsed, d.startCollapsed),
+        framed: booleanValue(raw.framed, d.framed),
+        math: booleanValue(raw.math, d.math),
+        autoRefresh: booleanValue(raw.autoRefresh, d.autoRefresh),
+        linkFormat: raw.linkFormat === 'wiki' ? raw.linkFormat : d.linkFormat,
+        titleLine: raw.titleLine === 'none' || raw.titleLine === 'plain' ? raw.titleLine : d.titleLine,
+        insertFormat: raw.insertFormat === 'markdown' ? raw.insertFormat : d.insertFormat,
+    };
 }
 
 export function normalizeSettings(value: unknown): NoteAssistantSettings {
@@ -213,6 +241,7 @@ export function normalizeSettings(value: unknown): NoteAssistantSettings {
         dataVersion: 2,
         myHeadings,
         myFormulas,
+        myToc: normalizeToc(root.myToc),
         refreshInterval: boundedInteger(root.refreshInterval, DEFAULT_SETTINGS.refreshInterval, 100, 60000),
         ownership: {
             version: 1,

@@ -3,6 +3,9 @@ export function parseFrontMatterEntry(frontmatter: Record<string, unknown>, key:
 }
 
 export class MarkdownView {}
+export class MarkdownRenderChild {}
+export class TFile {}
+export const getLanguage = () => window.localStorage.getItem('language') ?? 'en';
 
 export class Modal {
     app: any;

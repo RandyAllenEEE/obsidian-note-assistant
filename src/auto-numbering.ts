@@ -294,6 +294,9 @@ export class AutoNumberingController {
         let edits;
         try {
             edits = normalizeEdits(source, [...(headingPlan?.edits ?? []), ...(formulaPlan?.edits ?? [])]);
+            if (headingPlan?.edits.length) {
+                edits = this.plugin.tocManager?.includeInNumbering(view, source, edits) ?? edits;
+            }
         } catch (error) {
             console.error('Note Assistant rejected overlapping numbering edits', error);
             return;

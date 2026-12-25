@@ -115,7 +115,8 @@ export class HeadingsManager {
         if (view.file.path !== plan.filePath || view.editor.getValue() !== source) {
             return { changed: false, ambiguousLines: plan.ambiguousLines, skipped: true };
         }
-        const changed = applyEditorEdits(view.editor, source, plan.edits);
+        const edits = this.plugin.tocManager?.includeInNumbering(view, source, plan.edits) ?? plan.edits;
+        const changed = applyEditorEdits(view.editor, source, edits);
         if (plan.edits.length === 0 || changed) await this.commitPlan(plan);
         return { changed, ambiguousLines: plan.ambiguousLines, skipped: false };
     }

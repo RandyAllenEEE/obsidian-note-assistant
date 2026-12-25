@@ -10,6 +10,46 @@
 6. Enable plugin in settings window.
 7. For updates to the Obsidian API run `npm update` in the command line under your repo folder.
 
+## Checking Inline TOC and numbering in Obsidian
+
+Run `npm run check` and load the three build files in a disposable vault. Enable Note Assistant with its default settings. Use the following note to exercise rendering, editor transactions and metadata updates together.
+
+````md
+---
+number headings: auto, 1-6, 111111, ....., 011111
+number formulas: auto, heading-based(4)
+---
+
+```toc
+```
+
+# Motor
+
+## Speed
+
+~~~table-of-contents
+scope: section
+~~~
+
+### Model $x_{ad}$
+
+$$x=1$$
+
+### Summary
+
+## Comparison
+
+### Summary
+
+# Conclusion
+````
+
+1. Check both Live Preview and Reading view. The two lists should have seven and two items. Fold and expand the first branch, check the math label and click the second Summary to verify its destination.
+2. Switch the first list to Markdown, edit the end of the note and move focus outside Obsidian. Check that Speed has number `0.1` and the equation has tag `0.1.1-1`.
+3. Insert a new H2 immediately before Speed and move focus away again. The Markdown list should have eight links, including `0.2 Speed`. The equation should have tag `0.2.1-1`.
+4. Switch the first list back to live and alternate between the two views. The section list should still show only Model and Summary.
+5. In a separate note with automatic numbering off, insert a Markdown list, rename a heading and wait two seconds. Undo the list refresh, edit an ordinary paragraph and check that the list stays unchanged until a manual refresh.
+
 ## Releasing new releases
 
 * Update your `manifest.json` with your new version number, such as `1.0.1`, and the minimum Obsidian version required for your latest release.

@@ -1,5 +1,12 @@
 # Release notes
 
+## 2.1.0
+
+- Integrate Inline TOC 0.2.0 with all seven commands, live and Markdown lists, section outlines, folding and current-section highlighting.
+- Reuse existing heading numbers by default, render inline math in live outlines and update eligible Markdown links when headings are renumbered.
+- Protect generated tables of contents from heading and formula numbering. Skip unsafe automatic refreshes during undo, redo or editing inside a list.
+- Add English and Chinese TOC settings. Disable the standalone Inline TOC plugin and reload Obsidian before using the integrated commands.
+
 ## 2.0.0
 
 - Search heading, formula and refresh settings by localized name or English keyword.
