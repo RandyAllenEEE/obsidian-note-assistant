@@ -1,5 +1,6 @@
 import { Modal, Notice, Setting } from 'obsidian';
 import { t } from '../i18n/helpers';
+import en from '../i18n/locales/en';
 import type { Fields } from '../searchable-settings';
 import { handleChange, observe } from '../utils/settings/lifecycle';
 import { builtins, normalizeExport, validName, type Env, type Option, type Preset } from './config';
@@ -52,22 +53,48 @@ export function renderExportSettings(fields: Fields, manager: ExportManager, ref
             await save();
         });
     }
-    const presets = fields.section('export.presets');
-    presets.custom('export.addPreset', 'export.trust', row => row.addButton(b =>
-        b.setButtonText(t('export.add')).onClick(() => new PresetEditor(manager, refresh).open())));
-    presets.parent.push({
-        type: 'list',
+    let deleting = false;
+    function deleteFrom<T extends Preset | Env>(items: T[]) {
+        // The native list reports an index in the rendered snapshot, even after a refresh.
+        const displayed = items.slice();
+        return observe(async (index: number) => {
+            const item = displayed[index];
+            if (!item || deleting || !items.includes(item) || manager.settings !== settings) return;
+            deleting = true;
+            try {
+                const name = 'platform' in item ? [item.name, platformNames()[item.platform]].join(' · ') : item.name;
+                if (!await confirmAction(plugin.app, t('export.deleteConfirm'), name, t('export.delete'), [], manager.signal)) return;
+                if (manager.settings !== settings || plugin.settingsWriter.isClosed()) return;
+                const current = items.indexOf(item);
+                if (current < 0) return;
+                items.splice(current, 1);
+                try { await save(); } catch (error) { items.splice(current, 0, item); throw error; }
+                refresh();
+            } finally {
+                deleting = false;
+            }
+        });
+    }
+    main.items.push({
+        name: t('export.commandsAndEnv'), desc: [t('export.trust'), t('export.envHint')].join(' '),
+        aliases: [t('export.addPreset'), en['export.addPreset'], t('export.addEnv'), en['export.addEnv']]
+    });
+    fields.parent.push({
+        type: 'list', heading: t('export.presets'),
+        addItem: { name: t('export.addPreset'), action: () => new PresetEditor(manager, refresh).open() },
+        emptyState: t('export.noPresets'),
+        onDelete: deleteFrom(settings.presets),
         items: settings.presets.map(item => ({
             name: item.name, desc: [item.type === 'custom' ? t('export.custom') : 'Pandoc', item.extension].join(' · '),
             aliases: [t('export.presets'), item.extension],
             action: () => new PresetEditor(manager, refresh, item).open()
         }))
     });
-    const env = fields.section('export.environment');
-    env.custom('export.addEnv', 'export.envHint', row => row.addButton(b =>
-        b.setButtonText(t('export.add')).onClick(() => new EnvEditor(manager, refresh).open())));
-    if (settings.env.length) env.parent.push({
-        type: 'list',
+    fields.parent.push({
+        type: 'list', heading: t('export.environment'),
+        addItem: { name: t('export.addEnv'), action: () => new EnvEditor(manager, refresh).open() },
+        emptyState: t('export.noEnv'),
+        onDelete: deleteFrom(settings.env),
         items: settings.env.map(item => ({
             name: item.name, desc: platformNames()[item.platform],
             aliases: [t('export.environment')],
@@ -92,31 +119,26 @@ abstract class ListEditor<T> extends Modal {
     }
 
     protected actions(item: T, validate: () => string | undefined) {
-        const row = new Setting(this.contentEl);
         const { plugin } = this.manager;
-        const apply = async (remove: boolean) => {
-            if (plugin.settingsWriter.isClosed()) return;
-            const index = this.existing ? this.items.indexOf(this.existing) : this.items.length;
-            if (index < 0) return;
-            const before = [...this.items];
-            if (remove) this.items.splice(index, 1);
-            else this.items[index] = item;
-            try { await plugin.saveSettings(); }
-            catch (error) { this.items.splice(0, this.items.length, ...before); throw error; }
-            this.close();
-            this.refresh();
-        };
-        if (this.existing) row.addButton(b => b.setWarning().setButtonText(t('export.delete')).onClick(observe(async () => {
-            if (await confirmAction(this.app, t('export.deleteConfirm'), '', t('export.delete'), [], this.manager.signal)) {
-                await apply(true);
-            }
-        })));
+        const row = new Setting(this.contentEl);
         row.addButton(b => b.setButtonText(t('common.cancel')).onClick(() => this.close()))
             .addButton(b => b.setCta().setButtonText(t('common.save')).onClick(observe(async () => {
+                if (plugin.settingsWriter.isClosed()) return;
                 const issue = validate();
                 if (issue) { new Notice(issue); return; }
-                b.setDisabled(true);
-                try { await apply(false); } finally { b.setDisabled(false); }
+                const index = this.existing ? this.items.indexOf(this.existing) : this.items.length;
+                if (index < 0) return;
+                row.setDisabled(true);
+                this.items[index] = structuredClone(item);
+                try { await plugin.saveSettings(); }
+                catch (error) {
+                    if (this.existing) this.items[index] = this.existing;
+                    else this.items.splice(index, 1);
+                    row.setDisabled(false);
+                    throw error;
+                }
+                this.close();
+                this.refresh();
             })));
     }
 
@@ -139,7 +161,7 @@ class EnvEditor extends ListEditor<Env> {
     onOpen() {
         this.setTitle(t('export.environment'));
         const item: Env = this.existing ? { ...this.existing } : { platform, name: '', value: '' };
-        new Setting(this.contentEl).setName(t('export.platform')).addDropdown(menu =>
+        new Setting(this.contentEl).setName(t('export.platform')).setDesc(t('export.envHint')).addDropdown(menu =>
             menu.addOptions(platformNames()).setValue(item.platform).onChange(value => item.platform = value as Env['platform']));
         this.text(t('export.name'), item.name, value => item.name = value.trim());
         this.text(t('export.value'), item.value, value => item.value = value, true);

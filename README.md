@@ -38,6 +38,10 @@ Use expressions such as `${metadata.title ?? currentFileName}` and `${options.te
 
 Run `npm run check` for type checking, Vitest and the production build. Set `PANDOC_TEST` to the absolute executable path to include real conversions. Set `PDF_TEST_ENGINE` to an installed engine name to include PDF. The mobile test starts a bundled plugin with stubbed mobile APIs and checks that desktop dependencies are never requested.
 
+## What's New in v2.1.2
+
+Export saved Markdown on desktop with Pandoc or a custom command. Manage presets and environment variables with the **+** and delete controls in **My Export**. The confirmation dialog lists all existing targets and focuses **Cancel** by default. If a custom template is missing, the export dialog focuses its path so you can correct it.
+
 ## What's New in v2.1.1
 
 Edit each heading level in its own dialog. Save to apply the new numbering style or cancel to keep the original. You can also change numbering for a single note and fold an outline with native buttons.

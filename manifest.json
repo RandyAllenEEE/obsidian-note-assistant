@@ -1,9 +1,9 @@
 {
 	"id": "obsidian-note-assistant",
 	"name": "Note Assistant",
-	"version": "2.1.1",
+	"version": "2.1.2",
 	"minAppVersion": "1.13.4",
-	"description": "Manage heading and equation numbering, restructure sections and insert live or Markdown tables of contents.",
+	"description": "Number headings and equations, restructure sections, add tables of contents and export notes with Pandoc on desktop.",
 	"author": "Randy Allen",
 	"authorUrl": "https://github.com/RandyAllenEEE",
 	"isDesktopOnly": false

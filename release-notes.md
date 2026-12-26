@@ -1,5 +1,12 @@
 # Release notes
 
+## 2.1.2
+
+- Export a saved Markdown note on desktop using 17 built-in presets or a trusted custom command. Quick export recalls the last successful preset, folder and layout on each platform.
+- Manage presets and environment variables in native lists. Confirm before deleting an entry, resetting settings or overwriting files.
+- Lock the export form while a job runs and focus the custom template path when it needs correction.
+- Keep existing mobile features and the minimum Obsidian version of 1.13.4.
+
 ## 2.1.1
 
 - Edit H1 through H6 in a native list. Changes stay in the dialog until you save.

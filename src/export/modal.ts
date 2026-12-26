@@ -1,4 +1,4 @@
-import { Modal, Notice, Setting, type App } from 'obsidian';
+import { ConfirmationModal, Modal, Notice, Setting, type App } from 'obsidian';
 import * as path from 'path';
 import { t } from '../i18n/helpers';
 import { switchPreset, type Draft, type ExportSettings } from './config';
@@ -18,7 +18,9 @@ export function desktop(): Desktop {
 }
 
 export function pathField(row: Setting, value: string, folder: boolean, change: (value: string) => void) {
-    return row.addText(input => {
+    let field!: HTMLInputElement;
+    row.addText(input => {
+        field = input.inputEl;
         const update = (path: string) => {
             input.inputEl.title = path;
             change(path);
@@ -45,35 +47,29 @@ export function pathField(row: Setting, value: string, folder: boolean, change: 
             });
         }));
     });
+    return field;
 }
 
 export function confirmAction(app: App, title: string, description: string, action: string,
     files: string[] = [], signal?: AbortSignal): Promise<boolean> {
     if (signal?.aborted) return Promise.resolve(false);
     return new Promise(resolve => {
-        class Confirmation extends Modal {
-            onOpen() {
-                this.setTitle(title);
-                const el = this.contentEl;
-                if (description) el.createEl('p', { text: description, cls: 'mod-warning na-export-warning' });
-                if (files.length) {
-                    const list = el.createEl('ul', { cls: 'na-export-paths' });
-                    for (const file of files) list.createEl('li', { text: file });
-                }
-                new Setting(el)
-                    .addButton(b => b.setButtonText(t('common.cancel')).onClick(() => this.close()))
-                    .addButton(b => b.setWarning().setButtonText(action).onClick(() => {
-                        resolve(true);
-                        this.close();
-                    }));
-            }
-            onClose() {
-                signal?.removeEventListener('abort', close);
-                resolve(false);
-            }
+        let accepted = false;
+        const modal = new ConfirmationModal(app).setTitle(title);
+        const content = modal.contentEl.ownerDocument.createDocumentFragment();
+        if (description) content.createEl('p', { text: description, cls: 'mod-warning na-export-warning' });
+        if (files.length) {
+            const list = content.createEl('ul', { cls: 'na-export-paths' });
+            for (const file of files) list.createEl('li', { text: file });
         }
-        const modal = new Confirmation(app);
         const close = () => modal.close();
+        modal.setContent(content)
+            .addButton(b => b.setButtonText(t('common.cancel')).setCancel().setInitialFocus())
+            .addButton(b => b.setButtonText(action).setWarning().onClick(() => { accepted = true; }))
+            .setCloseCallback(() => {
+                signal?.removeEventListener('abort', close);
+                resolve(accepted && !signal?.aborted);
+            });
         signal?.addEventListener('abort', close, { once: true });
         modal.open();
     });
@@ -122,7 +118,15 @@ export class ExportModal extends Modal {
             return;
         }
         warning.setText(this.issue?.message ?? '');
-        const preset = new Setting(el).setName(t('export.format')).addDropdown(menu => {
+        const rows: Setting[] = [];
+        const addRow = () => {
+            const row = new Setting(el);
+            rows.push(row);
+            return row;
+        };
+        const targets: Partial<Record<Issue['field'], HTMLElement>> = {};
+        addRow().setName(t('export.format')).addDropdown(menu => {
+            targets.preset = targets.settings = menu.selectEl;
             for (const p of this.settings.presets) menu.addOption(p.id, p.name);
             menu.setValue(current.preset.id).onChange(id => {
                 const next = this.settings.presets.find(p => p.id === id);
@@ -132,22 +136,24 @@ export class ExportModal extends Modal {
                 this.render();
             });
         });
-        const filename = new Setting(el).setName(t('export.filename'))
-            .addText(input => input.setValue(current.filename).onChange(value => {
+        addRow().setName(t('export.filename')).addText(input => {
+            targets.filename = input.inputEl;
+            input.setValue(current.filename).onChange(value => {
                 current.filename = value;
                 if (this.issue?.field === 'filename') warning.empty();
-            }));
-        const directory = pathField(new Setting(el).setName(t('export.directory')), current.directory, true, value => {
+            });
+        });
+        targets.directory = pathField(addRow().setName(t('export.directory')), current.directory, true, value => {
             current.directory = value;
             if (this.issue?.field === 'directory') warning.empty();
         });
-        let layout: Setting | undefined;
         if (current.preset.layout) {
             const layouts: Record<string, string> = {
                 '': t('common.none'), 'dissertation.tex': t('export.thesis'), 'neurips.tex': t('export.paper')
             };
             const custom = this.customLayouts.has(current.preset.id) || !Object.prototype.hasOwnProperty.call(layouts, current.layout);
-            layout = new Setting(el).setName(t('export.layout')).addDropdown(menu => {
+            addRow().setName(t('export.layout')).addDropdown(menu => {
+                targets.layout = menu.selectEl;
                 menu.addOptions(layouts).addOption('custom', t('export.otherFile'));
                 menu.setValue(custom ? 'custom' : current.layout).onChange(value => {
                     if (value === 'custom') this.customLayouts.add(current.preset.id);
@@ -157,11 +163,11 @@ export class ExportModal extends Modal {
                     this.render();
                 });
             });
-            if (custom) pathField(new Setting(el).setName(t('export.otherFile')), current.layout.trim(), false,
+            if (custom) targets.layout = pathField(addRow().setName(t('export.otherFile')), current.layout.trim(), false,
                 value => { current.layout = value; warning.empty(); });
         }
         for (const opt of current.preset.options) {
-            const row = new Setting(el).setName(opt.label);
+            const row = addRow().setName(opt.label);
             const value = current.options[opt.key];
             const update = (v: string | boolean) => { current.options[opt.key] = v; };
             if (opt.kind === 'checkbox') row.addToggle(toggle => toggle.setValue(!!value).onChange(update));
@@ -173,19 +179,20 @@ export class ExportModal extends Modal {
             else row.addText(input => input.setValue(String(value)).onChange(update));
         }
         if (current.preset.type === 'pandoc') {
-            new Setting(el).setName(t('export.extra')).setDesc(t('export.once'))
+            addRow().setName(t('export.extra')).setDesc(t('export.once'))
                 .addText(input => input.setValue(current.extra).onChange(value => current.extra = value));
         }
-        new Setting(el)
+        addRow()
             .addButton(b => b.setButtonText(t('common.cancel')).onClick(() => this.close()))
             .addButton(b => b.setCta().setButtonText(t('export.start')).onClick(() => {
                 if (this.busy) return;
                 if (this.customLayouts.has(current.preset.id) && !current.layout.trim()) {
                     warning.setText(t('export.missingLayout', { path: '' }));
+                    targets.layout?.focus();
                     return;
                 }
                 this.busy = true;
-                for (const control of el.querySelectorAll<HTMLInputElement>('input, select, button')) control.disabled = true;
+                for (const row of rows) row.setDisabled(true);
                 handleChange(async () => {
                     try {
                         const result = await this.submit(current, this.controller.signal);
@@ -197,10 +204,10 @@ export class ExportModal extends Modal {
                     }
                 });
             }));
-        const focus = this.issue && { filename, directory, layout, preset, settings: preset }[this.issue.field];
+        const focus = this.issue && targets[this.issue.field];
         // Obsidian initially focuses the first control after onOpen returns.
         if (focus) el.ownerDocument.defaultView?.requestAnimationFrame(() => {
-            if (focus.controlEl.isConnected) focus.controlEl.querySelector<HTMLElement>('input,select')?.focus();
+            if (focus.isConnected) focus.focus();
         });
     }
 
