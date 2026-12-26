@@ -6,6 +6,10 @@ A comprehensive toolkit for structural document management in Obsidian, designed
 
 This plugin combines advanced heading management, automatic numbering, and formula indexing into a single, cohesive workflow.
 
+## What's New in v2.1.1
+
+Edit each heading level in its own dialog. Save to apply the new numbering style or cancel to keep the original. You can also change numbering for a single note and fold an outline with native buttons.
+
 ## What's New in v2.1.0
 
 Note Assistant now includes [Inline TOC](https://github.com/perezamadorluisenrique-gif/inline-toc/tree/0.2.0). Insert a live outline, generate Markdown for export or add a list of the subsections in one chapter. Existing heading and equation settings are preserved.

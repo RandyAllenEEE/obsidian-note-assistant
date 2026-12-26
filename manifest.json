@@ -1,7 +1,7 @@
 {
 	"id": "obsidian-note-assistant",
 	"name": "Note Assistant",
-	"version": "2.2.0",
+	"version": "2.1.1",
 	"minAppVersion": "1.13.4",
 	"description": "Manage heading and equation numbering, restructure sections and insert live or Markdown tables of contents.",
 	"author": "Randy Allen",
