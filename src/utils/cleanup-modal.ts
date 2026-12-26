@@ -34,7 +34,7 @@ export class AmbiguousCleanupModal extends Modal {
         });
         new Setting(this.contentEl)
             .addButton(button => button.setButtonText(t('common.cancel')).onClick(() => this.close()))
-            .addButton(button => button.setButtonText(t('numbering.removeSelected')).setWarning().onClick(() => {
+            .addButton(button => button.setButtonText(t('numbering.removeSelected')).setDestructive().onClick(() => {
                 const view = this.app.workspace.getActiveViewOfType(MarkdownView);
                 if (!view?.file || view.file.path !== this.file.path || view.editor.getValue() !== this.source) {
                     new Notice(t('notice.targetChanged'));

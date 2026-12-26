@@ -4,11 +4,28 @@ import * as path from 'node:path';
 import { normalizeSettings } from '../src/settings';
 import { normalizeExport, draft, switchPreset } from '../src/export/config';
 import { environment, pandocArgs, render, splitArguments, variables, platform, type Source } from '../src/export/resolver';
-import { initialDraft } from '../src/export/manager';
+import { vaultPreferences } from '../src/utils/vault-preferences';
+import { captureExport, initialDraft } from '../src/export/manager';
 import { execute, validate } from '../src/export/executor';
 import { publish, version } from '../src/export/output';
 
 describe('export preferences', () => {
+    it('isolates command, output parameters and environment for an in-flight export', () => {
+        const settings = normalizeExport(null);
+        settings.env.push({ name: 'X', platform, value: 'first' });
+        const request = draft(settings.presets[0], 'a', 'out');
+        const task = captureExport(settings, request);
+        settings.env[0].value = 'second';
+        request.directory = 'other';
+        request.preset.command = 'changed';
+        expect(task.settings.env[0].value).toBe('first');
+        expect(task.request.directory).toBe('out');
+        expect(task.request.preset.command).not.toBe('changed');
+    });
+    it('tolerates unavailable and invalid vault preferences without creating paths', () => {
+        for (const vault of [{}, { getConfig: () => 1 }, { getConfig: () => { throw Error(); } }])
+            expect(vaultPreferences(vault as any)).toEqual({ attachmentFolder: '/', markdown: false });
+    });
     it('preserves other modules and keeps settings independent across loads', () => {
         const first = normalizeSettings({ myToc: { title: 'Overview' } });
         const cfg = first.myExport;

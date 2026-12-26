@@ -40,7 +40,7 @@ export function pathField(row: Setting, value: string, folder: boolean, change: 
                     properties: folder ? ['openDirectory', 'createDirectory'] : ['openFile'],
                     defaultPath: input.getValue() || undefined
                 });
-                if (result.filePaths[0]) {
+                if (result.filePaths[0] && field.isConnected && !field.disabled) {
                     input.setValue(result.filePaths[0]);
                     update(result.filePaths[0]);
                 }
@@ -65,7 +65,7 @@ export function confirmAction(app: App, title: string, description: string, acti
         const close = () => modal.close();
         modal.setContent(content)
             .addButton(b => b.setButtonText(t('common.cancel')).setCancel().setInitialFocus())
-            .addButton(b => b.setButtonText(action).setWarning().onClick(() => { accepted = true; }))
+            .addButton(b => b.setButtonText(action).setDestructive().onClick(() => { accepted = true; }))
             .setCloseCallback(() => {
                 signal?.removeEventListener('abort', close);
                 resolve(accepted && !signal?.aborted);

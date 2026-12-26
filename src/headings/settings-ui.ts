@@ -1,3 +1,4 @@
+import { commitSettings } from '../utils/settings/save-queue';
 import { Modal, Setting } from 'obsidian';
 import { observe } from "../utils/settings/lifecycle";
 import { fieldsFor, settingsOf } from "../utils/settings/fields";
@@ -150,6 +151,7 @@ class HeadingLevelModal extends Modal {
         const { plugin } = this.manager;
         const i = this.index;
         const settings = plugin.settings.myHeadings;
+        let saving = false;
         let style = settings.headingStyles[i];
         let separator = settings.headingSeparators[i];
         let start = settings.headingStartValues[i];
@@ -163,20 +165,26 @@ class HeadingLevelModal extends Modal {
         new Setting(this.contentEl)
             .addButton(b => b.setButtonText(t('common.cancel')).onClick(() => this.close()))
             .addButton(b => b.setButtonText(t('common.save')).setCta().onClick(observe(async () => {
-                if (b.buttonEl.disabled || plugin.settingsWriter.isClosed()) return;
+                if (saving || plugin.settingsWriter.isClosed() || plugin.settings.myHeadings !== settings) return;
+                saving = true;
                 b.setDisabled(true);
+                const applied = { style, separator, start };
                 const previous = snapshotHeadingNumberingConfig(settings);
                 const before = [settings.headingStyles[i], settings.headingSeparators[i], settings.headingStartValues[i]];
                 settings.headingStyles[i] = style;
                 settings.headingSeparators[i] = separator;
                 settings.headingStartValues[i] = start;
                 try {
-                    await plugin.saveSettings();
-                } catch (error) {
-                    [settings.headingStyles[i], settings.headingSeparators[i], settings.headingStartValues[i]] = before;
+                    await commitSettings(undo => plugin.saveSettings(undo), () => {
+                        if (settings.headingStyles[i] === applied.style) settings.headingStyles[i] = before[0];
+                        if (settings.headingSeparators[i] === applied.separator) settings.headingSeparators[i] = before[1];
+                        if (settings.headingStartValues[i] === applied.start) settings.headingStartValues[i] = before[2];
+                    });
+                } finally {
+                    saving = false;
                     b.setDisabled(false);
-                    throw error;
                 }
+                if (plugin.settingsWriter.isClosed() || plugin.settings.myHeadings !== settings) return;
                 this.close();
                 plugin.autoNumberingController.headingConfigurationChanged(previous);
                 this.refresh();

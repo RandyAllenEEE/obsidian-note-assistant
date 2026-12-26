@@ -1,3 +1,4 @@
+import { vaultPreferences } from '../utils/vault-preferences';
 import { FileSystemAdapter, Notice, TFile, getFrontMatterInfo, parseLinktext, parseYaml } from 'obsidian';
 import * as path from 'path';
 import { homedir } from 'os';
@@ -24,6 +25,10 @@ export function initialDraft(settings: ExportSettings, basename: string, sourceD
     const issue: Issue | undefined = previous && !match ? { field: 'preset', message: t('export.missingPreset') }
         : match && previous?.layout && !preset.layout ? { field: 'preset', message: t('export.layoutChanged') } : undefined;
     return { request, issue, previous };
+}
+
+export function captureExport(settings: ExportSettings, request: Draft) {
+    return structuredClone({ settings, request });
 }
 
 export class ExportManager {
@@ -111,7 +116,8 @@ export class ExportManager {
         }
     }
 
-    private async source(file: TFile, adapter: FileSystemAdapter, plugin: string): Promise<Source> {
+    private async source(file: TFile, adapter: FileSystemAdapter, plugin: string,
+        preferences: ReturnType<typeof vaultPreferences>): Promise<Source> {
         const { vault, metadataCache } = this.plugin.app;
         const location = adapter.getFullPath(file.path);
         const current = path.dirname(location);
@@ -119,8 +125,7 @@ export class ExportManager {
         const text = await vault.read(file);
         const info = getFrontMatterInfo(text);
         const metadata = info.exists ? parseYaml(info.frontmatter) : {};
-        const config = vault as typeof vault & { getConfig?(key: string): unknown };
-        const folder = String(config.getConfig?.('attachmentFolderPath') || '/');
+        const { attachmentFolder: folder, markdown } = preferences;
         const attachment = folder === '/' ? root : path.resolve(folder.startsWith('.') ? current : root, folder);
         const folders = new Set<string>();
         for (const embed of metadataCache.getFileCache(file)?.embeds ?? []) {
@@ -129,20 +134,27 @@ export class ExportManager {
         }
         return {
             file: location, vault: root, plugin, attachment, embeds: [...folders],
-            markdown: config.getConfig?.('useMarkdownLinks') === true, metadata: metadata ?? {}
+            markdown, metadata: metadata ?? {}
         };
     }
 
-    private async submit(file: TFile, adapter: FileSystemAdapter, pluginDir: string, request: Draft,
+    private async submit(file: TFile, adapter: FileSystemAdapter, pluginDir: string, selection: Draft,
         signal: AbortSignal): Promise<boolean | Issue> {
         const { app } = this.plugin;
-        const settings = this.settings;
+        const sourcePath = file.path;
+        const preferences = vaultPreferences(app.vault);
+        const live = this.settings;
+        const { settings, request } = captureExport(live, selection);
         let notice: Notice | undefined;
         try {
             await ensureResources(pluginDir);
             const issue = await validate(request, settings, pluginDir);
             if (issue) return issue;
-            const source = await this.source(file, adapter, pluginDir);
+            if (signal.aborted) return false;
+            const current = () => file.path === sourcePath && app.vault.getAbstractFileByPath(sourcePath) === file;
+            if (!current()) return { field: 'settings', message: t('export.noNote') };
+            const source = await this.source(file, adapter, pluginDir, preferences);
+            if (!current()) return { field: 'settings', message: t('export.noNote') };
             const result = await execute({
                 source, settings, request, signal,
                 confirm: (files, original) => confirmFiles(app, files, original, signal),
@@ -154,8 +166,11 @@ export class ExportManager {
             });
             if (!result || signal.aborted) return false;
             const { preset, directory, layout } = request;
-            settings.lastSuccessful[platform] = { id: preset.id, directory, layout };
-            try { await this.plugin.saveSettings(); } catch { new Notice(t('export.historyError')); }
+            if (this.settings === live && live.presets.some(p => p.id === preset.id)) {
+                live.lastSuccessful[platform] = { id: preset.id, directory, layout };
+                try { await this.plugin.saveSettings(); } catch { if (!signal.aborted) new Notice(t('export.historyError')); }
+            }
+            if (signal.aborted) return false;
             if (result.output) showText(app, t('export.output'), result.output);
             new Notice(t('export.success', { file: result.file || preset.name }));
             const target = result.file;

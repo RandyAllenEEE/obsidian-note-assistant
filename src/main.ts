@@ -112,8 +112,8 @@ export default class NoteAssistantPlugin extends Plugin {
         }
     }
 
-    saveSettings(): Promise<void> {
-        return this.settingsWriter.request();
+    saveSettings(restore?: () => void): Promise<void> {
+        return this.settingsWriter.request(0, restore);
     }
 
     getOwnershipRecords(module: NumberingModule, filePath: string): ManagedNumberRecord[] {

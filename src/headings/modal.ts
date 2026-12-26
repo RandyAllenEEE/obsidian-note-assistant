@@ -91,7 +91,7 @@ export class HeadingsControlModal extends Modal {
                 }))
             .addButton(button => button
                 .setButtonText(t('numbering.remove'))
-                .setWarning()
+                .setDestructive()
                 .onClick(async () => {
                     const result = await this.plugin.headingsManager.applySettingsToFile(
                         this.file,

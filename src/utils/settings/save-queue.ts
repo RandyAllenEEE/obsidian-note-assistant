@@ -6,7 +6,7 @@ function batch() {
     resolve = ok;
     reject = fail;
   });
-  return { promise, resolve, reject };
+  return { promise, resolve, reject, restores: [] as Array<() => void> };
 }
 
 export class SaveQueue<T> {
@@ -23,7 +23,7 @@ export class SaveQueue<T> {
   constructor(
     private readonly snapshot: () => T,
     private readonly persist: (snapshot: T) => Promise<void>,
-    private readonly report?: (retry: boolean) => void,
+    private readonly report?: (retry: boolean, restored?: boolean) => void,
     private readonly clone: (value: T) => T = (value) => JSON.parse(JSON.stringify(value)) as T
   ) {}
 
@@ -35,10 +35,11 @@ export class SaveQueue<T> {
     return this.revision !== this.saved;
   }
 
-  request(delay = 0): Promise<void> {
+  request(delay = 0, restore?: () => void): Promise<void> {
     if (this.closed) return Promise.reject(new SaveError());
     this.revision++;
     const next = this.pending ?? (this.pending = batch());
+    if (restore) next.restores.push(restore);
     this.cancelTimer();
     if (delay > 0) {
       this.timer = setTimeout(() => {
@@ -95,17 +96,53 @@ export class SaveQueue<T> {
       this.retryReported = false;
       current.resolve();
     } catch {
+      // Restore explicit edits before the next snapshot. Promise catch handlers run too late.
+      let rollbackFailed = false;
+      for (const restore of current.restores.reverse()) {
+        try { restore(); } catch { rollbackFailed = true; }
+      }
+      if (rollbackFailed) {
+        // We cannot safely persist a partial rollback. Settle every waiter and
+        // suppress automatic flushes of this revision until another explicit edit.
+        this.cancelTimer();
+        this.retried = this.revision;
+        this.failure = new SaveError();
+        current.reject(this.failure);
+        this.pending?.reject(this.failure);
+        this.pending = undefined;
+        this.report?.(true);
+        return;
+      }
       // Never forward a raw filesystem exception containing paths or private input.
       const retry = this.retried === revision;
       const notify = !this.failure || (retry && !this.retryReported);
       if (retry) this.retryReported = true;
       this.failure = new SaveError();
       current.reject(this.failure);
-      if (notify) this.report?.(retry);
+      if (notify || current.restores.length) this.report?.(retry, current.restores.length > 0);
     } finally {
       this.active = undefined;
       this.start();
     }
+  }
+}
+
+/** Also restore on a synchronous validation failure or a closed writer. */
+export async function commitSettings(
+  save: (restore: () => void) => Promise<void>,
+  rollback: () => void
+): Promise<void> {
+  let pending = true;
+  const restore = () => {
+    if (!pending) return;
+    pending = false;
+    rollback();
+  };
+  try {
+    await save(restore);
+  } catch (error) {
+    restore();
+    throw error;
   }
 }
 

@@ -4,6 +4,7 @@ import { normalizeExport } from '../src/export/config';
 import type { ExportManager } from '../src/export/manager';
 import { confirmAction } from '../src/export/modal';
 import { renderExportSettings } from '../src/export/settings-ui';
+import { SaveQueue } from '../src/utils/settings/save-queue';
 import { SettingsTree } from '../src/searchable-settings';
 
 vi.mock('obsidian', async importOriginal => ({
@@ -82,4 +83,30 @@ it('ignores a pending deletion if settings are reset during confirmation', async
     await pending;
     expect(settings.presets).toEqual(manager.settings.presets);
     expect(save).not.toHaveBeenCalled();
+});
+
+it('never persists a failed deletion in a later write', async () => {
+    const { manager, render, settings } = setup();
+    const original = settings.presets[0].id;
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    const writes: typeof settings[] = [];
+    const writer = new SaveQueue(() => settings, async snapshot => {
+        writes.push(snapshot);
+        if (writes.length === 1) { await wait; throw new Error('offline'); }
+    });
+    Object.assign(manager.plugin, {
+        settingsWriter: writer,
+        saveSettings: (rollback?: () => void) => writer.request(0, rollback)
+    });
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    const deleting = render()[0].onDelete!(0);
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    settings.open = !settings.open;
+    const next = writer.request();
+    release();
+    await Promise.all([deleting, next]);
+    expect(settings.presets[0].id).toBe(original);
+    expect(writes[1].presets[0].id).toBe(original);
+    expect(writes[1].open).toBe(settings.open);
 });

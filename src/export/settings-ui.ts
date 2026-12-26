@@ -1,3 +1,4 @@
+import { commitSettings } from '../utils/settings/save-queue';
 import { Modal, Notice, Setting } from 'obsidian';
 import { t } from '../i18n/helpers';
 import en from '../i18n/locales/en';
@@ -24,11 +25,12 @@ export function renderExportSettings(fields: Fields, manager: ExportManager, ref
             b.setDisabled(true);
             try {
                 const version = await checkPandoc(settings, manager.signal);
+                if (manager.signal.aborted || !b.buttonEl.isConnected) return;
                 const parts = version.match(/(\d+)\.(\d+)(?:\.(\d+))?/);
                 const old = parts && (+parts[1] < 3 || (+parts[1] === 3 &&
                     (+parts[2] < 1 || (+parts[2] === 1 && +(parts[3] ?? 0) < 7))));
                 new Notice(old ? t('export.oldVersion', { version }) : version);
-            } catch (error) { new Notice(String(error)); }
+            } catch (error) { if (!manager.signal.aborted && b.buttonEl.isConnected) new Notice(String(error)); }
             finally { b.setDisabled(false); }
         }));
     });
@@ -63,12 +65,18 @@ export function renderExportSettings(fields: Fields, manager: ExportManager, ref
             deleting = true;
             try {
                 const name = 'platform' in item ? [item.name, platformNames()[item.platform]].join(' · ') : item.name;
+                // After Delete/Backspace the native list refocuses its row. Open after that event.
+                await new Promise<void>(resolve => setTimeout(resolve, 0));
+                if (manager.signal.aborted || manager.settings !== settings || !items.includes(item)) return;
                 if (!await confirmAction(plugin.app, t('export.deleteConfirm'), name, t('export.delete'), [], manager.signal)) return;
                 if (manager.settings !== settings || plugin.settingsWriter.isClosed()) return;
                 const current = items.indexOf(item);
                 if (current < 0) return;
                 items.splice(current, 1);
-                try { await save(); } catch (error) { items.splice(current, 0, item); throw error; }
+                await commitSettings(undo => plugin.saveSettings(undo), () => {
+                    if (!items.includes(item)) items.splice(current, 0, item);
+                });
+                if (manager.signal.aborted || manager.settings !== settings) return;
                 refresh();
             } finally {
                 deleting = false;
@@ -101,12 +109,25 @@ export function renderExportSettings(fields: Fields, manager: ExportManager, ref
             action: () => new EnvEditor(manager, refresh, item).open()
         }))
     });
+    let resetting = false;
     fields.section('export.reset').custom('export.resetAll', undefined, row => row.addButton(b =>
-        b.setButtonText(t('export.reset')).setWarning().onClick(observe(async () => {
-            if (!await confirmAction(plugin.app, t('export.resetAll'), t('export.resetHint'), t('export.reset'), [], manager.signal)) return;
-            plugin.settings.myExport = normalizeExport(null);
-            try { await save(); } catch (error) { plugin.settings.myExport = settings; throw error; }
-            refresh();
+        b.setButtonText(t('export.reset')).setDestructive().onClick(observe(async () => {
+            if (resetting || manager.signal.aborted || manager.settings !== settings) return;
+            resetting = true;
+            b.setDisabled(true);
+            try {
+                if (!await confirmAction(plugin.app, t('export.resetAll'), t('export.resetHint'), t('export.reset'), [], manager.signal)) return;
+                if (manager.signal.aborted || manager.settings !== settings) return;
+                const reset = normalizeExport(null);
+                plugin.settings.myExport = reset;
+                await commitSettings(undo => plugin.saveSettings(undo), () => {
+                    if (plugin.settings.myExport === reset) plugin.settings.myExport = settings;
+                });
+                if (!manager.signal.aborted) refresh();
+            } finally {
+                resetting = false;
+                b.setDisabled(false);
+            }
         }))));
 }
 
@@ -119,24 +140,32 @@ abstract class ListEditor<T> extends Modal {
     }
 
     protected actions(item: T, validate: () => string | undefined) {
-        const { plugin } = this.manager;
+        const { plugin, settings } = this.manager;
+        let saving = false;
         const row = new Setting(this.contentEl);
         row.addButton(b => b.setButtonText(t('common.cancel')).onClick(() => this.close()))
             .addButton(b => b.setCta().setButtonText(t('common.save')).onClick(observe(async () => {
-                if (plugin.settingsWriter.isClosed()) return;
+                if (saving || plugin.settingsWriter.isClosed() || this.manager.settings !== settings) return;
                 const issue = validate();
                 if (issue) { new Notice(issue); return; }
                 const index = this.existing ? this.items.indexOf(this.existing) : this.items.length;
                 if (index < 0) return;
+                saving = true;
                 row.setDisabled(true);
-                this.items[index] = structuredClone(item);
-                try { await plugin.saveSettings(); }
-                catch (error) {
-                    if (this.existing) this.items[index] = this.existing;
-                    else this.items.splice(index, 1);
+                const updated = structuredClone(item);
+                this.items[index] = updated;
+                try {
+                    await commitSettings(undo => plugin.saveSettings(undo), () => {
+                        const at = this.items.indexOf(updated);
+                        if (at < 0) return;
+                        if (this.existing) this.items[at] = this.existing;
+                        else this.items.splice(at, 1);
+                    });
+                } finally {
+                    saving = false;
                     row.setDisabled(false);
-                    throw error;
                 }
+                if (plugin.settingsWriter.isClosed() || this.manager.settings !== settings) return;
                 this.close();
                 this.refresh();
             })));
