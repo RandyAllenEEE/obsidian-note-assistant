@@ -1,12 +1,12 @@
-import { rows, type Target } from '../setting-rows';
+import type { Fields } from '../searchable-settings';
 import { t } from '../i18n/helpers';
 import { FormulasManager } from './manager';
 import { snapshotFormulaNumberingConfig } from '../utils/reconcile-context';
 
-export function renderFormulasSettings(containerEl: Target, manager: FormulasManager, refresh?: () => void) {
+export function renderFormulasSettings(containerEl: Fields, manager: FormulasManager, refresh: () => void) {
     const settings = manager.plugin.settings.myFormulas;
 
-    rows(containerEl).field(
+    containerEl.field(
         'formulas.autoNumber',
         'formulas.autoNumberDescription',
         { type: 'toggle' },
@@ -19,7 +19,7 @@ export function renderFormulasSettings(containerEl: Target, manager: FormulasMan
         }
     );
 
-    rows(containerEl).field(
+    containerEl.field(
         'formulas.mode',
         'formulas.modeDescription',
         {
@@ -33,16 +33,12 @@ export function renderFormulasSettings(containerEl: Target, manager: FormulasMan
             settings.mode = value;
             await manager.plugin.saveSettings();
             manager.plugin.autoNumberingController.formulaConfigurationChanged(previous);
-            if (refresh) refresh();
-            else if (!('field' in containerEl)) {
-                containerEl.empty();
-                renderFormulasSettings(containerEl, manager);
-            }
+            refresh();
         }
     );
 
     if (settings.mode !== 'heading-based') return;
-    rows(containerEl).field(
+    containerEl.field(
         'formulas.maxHeadingDepth',
         'formulas.maxHeadingDepthSettingsDescription',
         { type: 'slider', min: 1, max: 6, step: 1 },

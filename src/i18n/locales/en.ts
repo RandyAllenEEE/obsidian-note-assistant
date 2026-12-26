@@ -103,6 +103,9 @@ const en = {
     'common.separator': 'Separator',
     'common.startAt': 'Start At',
     'common.none': 'None',
+    'common.save': 'Save',
+    'common.positiveInteger': 'Enter a positive integer.',
+    'common.invalidRange': 'Choose a valid range.',
     'common.cancel': 'Cancel',
     'common.line': 'Line',
 

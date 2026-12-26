@@ -1,9 +1,9 @@
 import { fieldsFor, settingsOf } from "./utils/settings/fields";
-import { observe, settingsWriter, watchExit, reportApplyError } from "./utils/settings/lifecycle";
-import { App, Plugin, Setting } from 'obsidian';
+import { settingsWriter, watchExit, reportApplyError } from "./utils/settings/lifecycle";
+import { App, Plugin } from 'obsidian';
 import { ManagedNumberRecord, normalizeSettings, NoteAssistantSettings, NumberingModule } from './settings';
 import { SearchableTab, SettingsTree } from './searchable-settings';
-import { rows, type Target } from './setting-rows';
+import type { Fields } from './searchable-settings';
 import en from './i18n/locales/en';
 import { t } from './i18n/helpers';
 
@@ -15,7 +15,6 @@ import { AutoNumberingController } from './auto-numbering';
 import { TocManager } from './toc/manager';
 import { renderTocSettings } from './toc/settings-ui';
 
-import { createSettingsList } from './settings-list';
 
 export default class NoteAssistantPlugin extends Plugin {
     readonly settingsWriter = settingsWriter(this, () => this.settings, data => this.saveData(data));
@@ -164,27 +163,15 @@ class NoteAssistantSettingsTab extends SearchableTab {
         this.renderSections(tree);
         return tree;
     }
-    display(): void {
-        const { containerEl } = this;
-
-        containerEl.empty();
-        containerEl.addClass('note-assistant-settings');
-        this.renderSections(containerEl);
-    }
-    private renderSections(containerEl: HTMLElement | SettingsTree) {
-        const general =
-            'page' in containerEl
-                ? containerEl.group(containerEl.items, 'general')
-                : createSettingsList(containerEl);
-
-        fieldsFor(rows(general), settingsOf(this.plugin)).field({
+    private renderSections(containerEl: SettingsTree) {
+        const general = containerEl.group(containerEl.items, 'general');
+        fieldsFor(general, settingsOf(this.plugin)).field({
             name: 'settings.refreshInterval',
             desc: 'settings.refreshIntervalDescription',
-            control: { type: 'text', placeholder: '1000' },
-            path: "refreshInterval",
-            fromStorage: String,
-            toStorage: value => parseInt(value),
-            validate: value => parseInt(value) > 0
+            control: { type: 'number', min: 1, step: 1, placeholder: '1000' },
+            path: 'refreshInterval',
+            validate: value => Number.isSafeInteger(value) && value > 0,
+            validationMessage: t('common.positiveInteger')
         });
 
         // MyHeadings Section
@@ -200,7 +187,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
                 this.plugin.autoNumberingController.settingsChanged();
             },
             (el) => {
-                renderHeadingsSettings(el, this.plugin.headingsManager);
+                renderHeadingsSettings(el, this.plugin.headingsManager, () => this.refreshSettings());
             }
         );
 
@@ -220,7 +207,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
                 renderFormulasSettings(
                     el,
                     this.plugin.formulasManager,
-                    'field' in el ? () => this.refreshSettings() : undefined
+                    () => this.refreshSettings()
                 );
             }
         );
@@ -236,68 +223,34 @@ class NoteAssistantSettingsTab extends SearchableTab {
                 this.plugin.tocManager.settingsChanged();
             },
             el => renderTocSettings(el, this.plugin.tocManager, () =>
-                'field' in el ? this.refreshSettings() : this.display())
+                this.refreshSettings())
         );
     }
 
     addPluginSection(
-        containerEl: HTMLElement | SettingsTree,
+        containerEl: SettingsTree,
         key: Parameters<typeof t>[0],
         isEnabled: () => boolean,
         onToggle: (value: boolean) => Promise<void>,
-        renderBody: (target: Target) => void
+        renderBody: (target: Fields) => void
     ) {
-        const title = t(key);
-        if ('page' in containerEl) {
-            const section = containerEl.group(containerEl.page(key), key);
-            const aliases: Record<string, string[]> = {
-                'module.headings': [t('headings.autoNumber'), t('shifter.title'), 'heading numbering'],
-                'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation'],
-                'module.toc': ['TOC', 'Inline TOC', 'table of contents', t('toc.command.insert')]
-            };
-            section.field(
-                key,
-                undefined,
-                { type: 'toggle' },
-                isEnabled,
-                async (enabled) => {
-                    await onToggle(enabled);
-                    this.refreshSettings();
-                },
-                aliases[key]
-            );
-            if (isEnabled()) renderBody(section);
-            return;
-        }
-        const details = createSettingsList(containerEl).createEl('details', { cls: 'assistant-module-frame' });
-        details.open = false;
-
-        const summary = details.createEl('summary', { cls: 'assistant-settings-section-header' });
-
-        const titleContainer = summary.createEl('div', { cls: 'settings-section-title' });
-        titleContainer.createEl('strong', { text: title });
-
-        // Toggle Switch Container
-        const toggleContainer = summary.createEl('div');
-        toggleContainer.onclick = (e) => e.stopPropagation();
-
-        const toggleSetting = new Setting(toggleContainer).addToggle((toggle) =>
-            toggle.setValue(isEnabled()).onChange(observe(async (value) => {
-                await onToggle(value);
-                this.display();
-            }))
+        const section = containerEl.group(containerEl.page(key), key);
+        const aliases: Record<string, string[]> = {
+            'module.headings': [t('headings.autoNumber'), t('shifter.title'), 'heading numbering'],
+            'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation'],
+            'module.toc': ['TOC', 'Inline TOC', 'table of contents', t('toc.command.insert')]
+        };
+        section.field(
+            key,
+            undefined,
+            { type: 'toggle' },
+            isEnabled,
+            async (enabled) => {
+                await onToggle(enabled);
+                this.refreshSettings();
+            },
+            aliases[key]
         );
-        // Remove default setting padding/border to fit in header
-        toggleSetting.settingEl.style.border = 'none';
-        toggleSetting.settingEl.style.padding = '0';
-        toggleSetting.infoEl.remove(); // Remove empty info
-
-        const content = details.createEl('div');
-
-        if (isEnabled()) {
-            renderBody(content);
-        } else {
-            content.createEl('i', { text: t('settings.moduleDisabled') });
-        }
+        if (isEnabled()) renderBody(section);
     }
 }

@@ -1,5 +1,5 @@
 // Adapted from Inline TOC 0.2.0. See licenses/Inline-TOC-MIT.txt.
-import { Keymap, MarkdownRenderChild, setIcon, loadMathJax, renderMath, finishRenderMath } from 'obsidian';
+import { ButtonComponent, Keymap, MarkdownRenderChild, setIcon, loadMathJax, renderMath, finishRenderMath } from 'obsidian';
 import type { HoverParent, HoverPopover, MarkdownPostProcessorContext } from 'obsidian';
 import { splitInlineMath, layout, numberLabel, optionsFromSettings, parseOptions, signature, type Heading, type TocItem, type TocOptions } from './logic';
 import { t } from '../i18n/helpers';
@@ -150,7 +150,8 @@ export class TocBlock extends MarkdownRenderChild implements HoverParent {
       nav.setAttr('aria-labelledby', titleId);
       nav.removeAttribute('aria-label');
       const header = nav.createDiv({ cls: 'na-inline-toc-header' });
-      const toggle = header.createEl('button', { cls: 'na-inline-toc-toggle clickable-icon', attr: { type: 'button', 'aria-controls': bodyId } });
+      const toggle = new ButtonComponent(header).setClass('na-inline-toc-toggle').setClass('clickable-icon').buttonEl;
+      toggle.setAttr('aria-controls', bodyId);
       header.createSpan({ cls: 'na-inline-toc-title', text: opts.title, attr: { id: titleId } });
       const body = nav.createDiv({ cls: 'na-inline-toc-body', attr: { id: bodyId } });
       const apply = (c: boolean) => {
@@ -218,7 +219,7 @@ export class TocBlock extends MarkdownRenderChild implements HoverParent {
 
   private foldButton(li: HTMLElement, child: HTMLElement, item: TocItem) {
     const key = `${this.path}:${item.line}`;
-    const btn = createEl('button', { cls: 'na-inline-toc-fold clickable-icon', attr: { type: 'button' } });
+    const btn = new ButtonComponent(li).setClass('na-inline-toc-fold').setClass('clickable-icon').buttonEl;
     li.insertBefore(btn, li.firstChild);
     li.addClass('has-children');
     const apply = (folded: boolean) => {

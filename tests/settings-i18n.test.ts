@@ -5,37 +5,13 @@ const uiState = vi.hoisted(() => ({
     strings: [] as string[],
 }));
 
-vi.mock('obsidian', () => {
-    const component = new Proxy({}, {
-        get: () => (...args: unknown[]) => {
-            const label = args[1];
-            if (typeof label === 'string') uiState.strings.push(label);
-            return component;
-        },
-    });
-
-    class Setting {
-        settingEl = { style: {}, appendChild: () => undefined };
-        infoEl = { remove: () => undefined };
-
-        constructor(_container?: unknown) {}
-        setName(value: string): this { uiState.strings.push(value); return this; }
-        setDesc(value: string): this { uiState.strings.push(value); return this; }
-        setClass(): this { return this; }
-        addToggle(callback: (value: unknown) => void): this { callback(component); return this; }
-        addButton(callback: (value: unknown) => void): this { callback(component); return this; }
-        addDropdown(callback: (value: unknown) => void): this { callback(component); return this; }
-        addSlider(callback: (value: unknown) => void): this { callback(component); return this; }
-        addText(callback: (value: unknown) => void): this { callback(component); return this; }
-        addTextArea(callback: (value: unknown) => void): this { callback(component); return this; }
-    }
-
-    return {
-        Setting,
-        getLanguage: () => uiState.language,
-        parseFrontMatterEntry: (frontmatter: Record<string, unknown>, key: string) => frontmatter[key],
-    };
-});
+vi.mock('obsidian', () => ({
+    PluginSettingTab: class {}, Modal: class {},
+    getLanguage: () => uiState.language,
+    parseFrontMatterEntry: (frontmatter: Record<string, unknown>, key: string) => frontmatter[key],
+}));
+import { SettingsTree } from '../src/searchable-settings';
+import { t } from '../src/i18n/helpers';
 
 import { renderFormulasSettings } from '../src/formulas/settings-ui';
 import { renderHeadingsSettings } from '../src/headings/settings-ui';
@@ -43,29 +19,11 @@ import { renderTocSettings } from '../src/toc/settings-ui';
 import { DEFAULT_TOC_SETTINGS } from '../src/toc/options';
 import { DEFAULT_MY_FORMULAS_SETTINGS, DEFAULT_MY_HEADINGS_SETTINGS } from '../src/settings';
 
-class FakeElement {
-    style: Record<string, string> = {};
-    open = false;
-    value = '';
-    onchange: (() => void) | null = null;
-
-    createEl(_tag: string, options?: { text?: string }): FakeElement {
-        if (options?.text) uiState.strings.push(options.text);
-        return new FakeElement();
-    }
-
-    createDiv(options?: { text?: string }): FakeElement {
-        return this.createEl('div', options);
-    }
-
-    setText(value: string): void {
-        uiState.strings.push(value);
-    }
-}
-
 function renderSettings(language: string): string[] {
     uiState.language = language;
     uiState.strings = [];
+    const tree = new SettingsTree(k => t(k as Parameters<typeof t>[0]), k => k);
+    const group = (key: string) => tree.group(tree.items, key);
     const headingsManager = {
         plugin: {
             settings: { myHeadings: DEFAULT_MY_HEADINGS_SETTINGS },
@@ -78,15 +36,19 @@ function renderSettings(language: string): string[] {
             saveSettings: vi.fn(),
         },
     };
-    renderHeadingsSettings(new FakeElement() as unknown as HTMLElement, headingsManager as never);
-    renderFormulasSettings(new FakeElement() as unknown as HTMLElement, formulasManager as never);
+    renderHeadingsSettings(group('headings'), headingsManager as never, vi.fn());
+    renderFormulasSettings(group('formulas'), formulasManager as never, vi.fn());
     const tocManager = {
         settings: DEFAULT_TOC_SETTINGS,
         plugin: { settings: { myToc: DEFAULT_TOC_SETTINGS }, saveSettings: vi.fn() },
         blockedLanguages: [],
     };
-    renderTocSettings(new FakeElement() as unknown as HTMLElement, tocManager as never, vi.fn());
-    return [...uiState.strings];
+    renderTocSettings(group('toc'), tocManager as never, vi.fn());
+    JSON.stringify(tree.items, (key, value) => {
+        if (['name', 'desc', 'heading'].includes(key)) uiState.strings.push(value);
+        return value;
+    });
+    return uiState.strings;
 }
 
 describe('localized settings rendering', () => {

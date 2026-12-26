@@ -1,4 +1,4 @@
-import { App, Modal, Notice, Setting, TFile } from 'obsidian';
+import { App, DropdownComponent, TextComponent, Modal, Notice, Setting, TFile } from 'obsidian';
 import NoteAssistantPlugin from '../main';
 import { t } from '../i18n/helpers';
 import { formatFrontMatterDiagnostics, formatSaveError } from '../i18n/diagnostics';
@@ -134,12 +134,11 @@ export class HeadingsControlModal extends Modal {
         for (let i = 0; i < 6; i++) {
             const wrapper = stylesContainer.createDiv({ cls: 'style-item' });
             wrapper.createEl('label', { text: `H${i + 1}: ` });
-            const select = wrapper.createEl('select');
-            styleOptions.forEach(option => select.createEl('option', { text: option, value: option }));
+            const select = new DropdownComponent(wrapper);
+            styleOptions.forEach(option => select.addOption(option, option));
             const currentStyle = styleOptions.includes(this.settings.headingStyles[i]) ? this.settings.headingStyles[i] : DEFAULT_HEADING_STYLES[i];
             this.settings.headingStyles[i] = currentStyle;
-            select.value = currentStyle;
-            select.onchange = () => this.settings.headingStyles[i] = select.value;
+            select.setValue(currentStyle).onChange(value => this.settings.headingStyles[i] = value);
         }
 
         const separatorsSetting = new Setting(contentEl)
@@ -150,15 +149,14 @@ export class HeadingsControlModal extends Modal {
         for (let i = 1; i < 6; i++) {
             const wrapper = separatorsContainer.createDiv({ cls: 'separator-item' });
             wrapper.createEl('label', { text: `H${i + 1}: ` });
-            const select = wrapper.createEl('select');
+            const select = new DropdownComponent(wrapper);
             const separatorOptions = ['.', '-', ':', '—'];
-            separatorOptions.forEach(option => select.createEl('option', { text: option, value: option }));
+            separatorOptions.forEach(option => select.addOption(option, option));
             const currentSeparator = separatorOptions.includes(this.settings.headingSeparators[i])
                 ? this.settings.headingSeparators[i]
                 : DEFAULT_HEADING_SEPARATORS[i];
             this.settings.headingSeparators[i] = currentSeparator;
-            select.value = currentSeparator;
-            select.onchange = () => this.settings.headingSeparators[i] = select.value;
+            select.setValue(currentSeparator).onChange(value => this.settings.headingSeparators[i] = value);
         }
 
         const startsSetting = new Setting(contentEl)
@@ -169,17 +167,16 @@ export class HeadingsControlModal extends Modal {
         for (let i = 0; i < 6; i++) {
             const wrapper = startsContainer.createDiv({ cls: 'start-value-item' });
             wrapper.createEl('label', { text: `H${i + 1}: ` });
-            const input = wrapper.createEl('input', { type: 'text' });
+            const input = new TextComponent(wrapper);
             const currentStart = /^\d$/.test(this.settings.headingStartValues[i])
                 ? this.settings.headingStartValues[i]
                 : DEFAULT_HEADING_START_VALUES[i];
             this.settings.headingStartValues[i] = currentStart;
-            input.value = currentStart;
-            input.maxLength = 1;
-            input.inputMode = 'numeric';
-            input.oninput = () => {
-                if (/^\d$/.test(input.value)) this.settings.headingStartValues[i] = input.value;
-            };
+            input.inputEl.maxLength = 1;
+            input.inputEl.inputMode = 'numeric';
+            input.setValue(currentStart).onChange(value => {
+                if (/^\d$/.test(value)) this.settings.headingStartValues[i] = value;
+            });
         }
     }
 

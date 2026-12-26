@@ -1,16 +1,16 @@
 import { t } from '../i18n/helpers';
-import { rows, type Target } from '../setting-rows';
+import type { Fields } from '../searchable-settings';
 import { fieldsFor, settingsOf } from '../utils/settings/fields';
 import type { TocManager } from './manager';
 
-export function renderTocSettings(target: Target, manager: TocManager, refresh: () => void) {
+export function renderTocSettings(target: Fields, manager: TocManager, refresh: () => void) {
   const settings = settingsOf(manager.plugin);
   const changed = () => manager.settingsChanged();
   const levels = { '1': t('toc.option.level1'), '2': t('toc.option.level2'), '3': t('toc.option.level3'),
     '4': t('toc.option.level4'), '5': t('toc.option.level5'), '6': t('toc.option.level6') };
   const range = (min: number, max: number) => Object.fromEntries(
     Object.entries(levels).filter(([key]) => Number(key) >= min && Number(key) <= max));
-  const general = fieldsFor(rows(target), settings);
+  const general = fieldsFor(target, settings);
   general.field({
     name: 'toc.setting.title.name', desc: 'toc.setting.title.desc', path: 'myToc.title',
     control: { type: 'text' }, onChanged: changed
@@ -18,12 +18,12 @@ export function renderTocSettings(target: Target, manager: TocManager, refresh: 
   general.field({
     name: 'toc.setting.min.name', path: 'myToc.min',
     control: { type: 'dropdown', options: range(1, manager.settings.max) },
-    fromStorage: String, toStorage: Number, validate: v => Number(v) <= manager.settings.max, refresh, onChanged: changed
+    fromStorage: String, toStorage: Number, validationMessage: t('common.invalidRange'), validate: v => Number(v) <= manager.settings.max, refresh, onChanged: changed
   });
   general.field({
     name: 'toc.setting.max.name', path: 'myToc.max',
     control: { type: 'dropdown', options: range(manager.settings.min, 6) },
-    fromStorage: String, toStorage: Number, validate: v => Number(v) >= manager.settings.min, refresh, onChanged: changed
+    fromStorage: String, toStorage: Number, validationMessage: t('common.invalidRange'), validate: v => Number(v) >= manager.settings.min, refresh, onChanged: changed
   });
   general.field({
     name: 'toc.setting.style.name', path: 'myToc.style',
@@ -46,7 +46,7 @@ export function renderTocSettings(target: Target, manager: TocManager, refresh: 
     control: { type: 'toggle' }, onChanged: changed
   });
 
-  const live = fieldsFor(rows('field' in target ? target.section('toc.heading.live') : target), settings);
+  const live = fieldsFor(target.section('toc.heading.live'), settings);
   live.field({ name: 'toc.setting.math.name', path: 'myToc.math', control: { type: 'toggle' }, onChanged: changed });
   live.field({
     name: 'toc.setting.highlight.name', path: 'myToc.highlight',
@@ -61,7 +61,7 @@ export function renderTocSettings(target: Target, manager: TocManager, refresh: 
     control: { type: 'toggle' }, onChanged: changed
   });
 
-  const markdown = fieldsFor(rows('field' in target ? target.section('toc.heading.markdown') : target), settings);
+  const markdown = fieldsFor(target.section('toc.heading.markdown'), settings);
   markdown.field({
     name: 'toc.setting.autoRefresh.name', desc: 'toc.setting.autoRefresh.desc', path: 'myToc.autoRefresh',
     control: { type: 'toggle' }, onChanged: changed
@@ -79,7 +79,7 @@ export function renderTocSettings(target: Target, manager: TocManager, refresh: 
     control: { type: 'dropdown', options: { live: t('toc.choice.liveBlock'), markdown: t('toc.choice.markdown') } }, onChanged: changed
   });
   if (manager.blockedLanguages.length) {
-    rows(target).custom('toc.heading.compat', undefined, setting => {
+    target.custom('toc.heading.compat', undefined, setting => {
       setting.setDesc(t('toc.compat.blocked', { languages: manager.blockedLanguages.join(', ') }));
     });
   }
