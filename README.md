@@ -1,5 +1,7 @@
 # Note Assistant
 
+Requires Obsidian 1.13.4 or later for native, searchable settings.
+
 A comprehensive toolkit for structural document management in Obsidian, designed to automate headings, formulas, and outline organization.
 
 This plugin combines advanced heading management, automatic numbering, and formula indexing into a single, cohesive workflow.

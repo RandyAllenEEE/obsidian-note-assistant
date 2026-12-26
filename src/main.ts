@@ -168,10 +168,10 @@ class NoteAssistantSettingsTab extends SearchableTab {
         fieldsFor(general, settingsOf(this.plugin)).field({
             name: 'settings.refreshInterval',
             desc: 'settings.refreshIntervalDescription',
-            control: { type: 'number', min: 1, step: 1, placeholder: '1000' },
+            control: { type: 'number', min: 100, max: 60000, step: 1, placeholder: '1000' },
             path: 'refreshInterval',
-            validate: value => Number.isSafeInteger(value) && value > 0,
-            validationMessage: t('common.positiveInteger')
+            validate: value => Number.isSafeInteger(value) && value >= 100 && value <= 60000,
+            validationMessage: t('settings.refreshRange')
         });
 
         // MyHeadings Section

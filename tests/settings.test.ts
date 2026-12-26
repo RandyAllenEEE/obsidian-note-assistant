@@ -46,3 +46,8 @@ describe('settings normalization', () => {
         expect(settings.myHeadings).not.toHaveProperty('editor');
     });
 });
+
+it.each([99, 100, 60000, 60001, 100.5, "120ms"])("normalizes refresh interval %s", value => {
+    const expected = value === 100 || value === 60000 ? value : 1000;
+    expect(normalizeSettings({ refreshInterval: value }).refreshInterval).toBe(expected);
+});

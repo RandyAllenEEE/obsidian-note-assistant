@@ -104,7 +104,7 @@ const en = {
     'common.startAt': 'Start At',
     'common.none': 'None',
     'common.save': 'Save',
-    'common.positiveInteger': 'Enter a positive integer.',
+    'settings.refreshRange': 'Enter a whole number from 100 to 60000 ms.',
     'common.invalidRange': 'Choose a valid range.',
     'common.cancel': 'Cancel',
     'common.line': 'Line',

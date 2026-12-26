@@ -106,7 +106,7 @@ const zh = {
     'common.startAt': '起始值',
     'common.none': '无',
     'common.save': '保存',
-    'common.positiveInteger': '请输入正整数。',
+    'settings.refreshRange': '请输入 100 至 60000 之间的整数，单位为毫秒。',
     'common.invalidRange': '请选择有效范围。',
     'common.cancel': '取消',
     'common.line': '行',
