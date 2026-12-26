@@ -4,7 +4,39 @@ Requires Obsidian 1.13.4 or later for native, searchable settings.
 
 A comprehensive toolkit for structural document management in Obsidian, designed to automate headings, formulas, and outline organization.
 
-This plugin combines advanced heading management, automatic numbering, and formula indexing into a single, cohesive workflow.
+On desktop, Note Assistant can also export the saved Markdown note through Pandoc or a trusted custom command. Mobile keeps the heading, formula and table of contents tools and preserves desktop export preferences.
+
+## Export a note
+
+1. Install Pandoc on the desktop computer. The bundled Markdown filters require Pandoc 3.1.7 or newer. In **Settings → Note Assistant → My Export**, leave the executable blank for automatic detection or select the full path. **Check version** runs only the version probe.
+2. Open a Markdown note and run **Export note**, or right-click a Markdown file. Choose a preset, file name and existing output folder. Export reads the saved file from disk without saving edits or changing numbering.
+3. Use **Quick export** to reuse the last successful preset, directory and layout on this operating system. The file name follows the current note. Additional arguments entered in the dialog last for one export. If a saved choice is unavailable the dialog explains what to correct.
+
+The 17 presets cover Markdown, Hugo, HTML, TextBundle, Typst, PDF, Word, OpenOffice, RTF, EPUB, LaTeX, MediaWiki, reStructuredText, Textile, OPML, BibTeX and PowerPoint. Use the preset list to edit, rename or delete a preset, or create another from a built-in format or **Custom command**. Settings are independent of Enhancing Export.
+
+PDF defaults to `pdflatex`. Install a suitable TeX distribution for LaTeX templates and the packages they reference. For Chinese text choose an engine and fonts that support the document, for example `--pdf-engine=xelatex` with `-V CJKmainfont="Noto Serif CJK SC"` when that font is installed. With no LaTeX layout selected, `--pdf-engine=typst` is another option if Typst is on PATH. Pandoc alone does not include those engines.
+
+### Presets and output safety
+
+Pandoc receives the input file as a separate argument. The preset, fixed additional arguments and temporary arguments are applied in order. Quote paths containing spaces. Use `-o "${outputPath}"` for the primary file. Managed output and extracted media must stay under the chosen directory. The final name can include a subdirectory. TextBundle writes `text.md` and `assets/` inside the bundle.
+
+The plugin stages files, asks once about all existing targets and checks for changes before replacing anything. **Overwrite** can replace the source Markdown itself. **Cancel** leaves managed destinations unchanged. If a post-export command fails, the generated files remain available.
+
+Only use trusted presets, filters and environment definitions. Template expressions can execute arbitrary JavaScript. Custom and post-export commands run in the system shell with the note directory as their working directory. Never interpolate untrusted note content directly into a shell command. External writes outside the staging directory cannot be checked or rolled back.
+
+| Value | Meaning |
+| --- | --- |
+| `currentPath`, `currentDir`, `currentFileName`, `currentFileFullName` | Saved input path, directory, stem and full name |
+| `outputPath`, `outputDir`, `outputFileName`, `outputFileFullName` | Target path, directory, stem and full name. Custom commands receive staging paths. Post-export commands receive the final paths. |
+| `vaultDir`, `attachmentFolderPath`, `embedDirs`, `fromFormat` | Vault and attachment locations, embedded resource directories and source syntax |
+| `pluginDir`, `luaDir`, `templateDir` | Plugin, bundled filters and bundled TeX resources |
+| `metadata`, `env`, `options` | Saved frontmatter, effective environment and fields from the dialog |
+
+Use expressions such as `${metadata.title ?? currentFileName}` and `${options.textemplate}`. Custom fields support text, checkbox, dropdown and file inputs. Platform-specific environment variables override common values. Treat settings as plain text, including on synced devices.
+
+### Verification
+
+Run `npm run check` for type checking, Vitest and the production build. Set `PANDOC_TEST` to the absolute executable path to include real conversions. Set `PDF_TEST_ENGINE` to an installed engine name to include PDF. The mobile test starts a bundled plugin with stubbed mobile APIs and checks that desktop dependencies are never requested.
 
 ## What's New in v2.1.1
 
@@ -167,6 +199,8 @@ This plugin is built upon the brilliant work of the open-source community. We wa
    - The "Heading Shifter" module is a direct integration of his powerful heading manipulation tools, including the apply, shift, and smart insert features.
 
 3. **[Siulved54](https://github.com/perezamadorluisenrique-gif/inline-toc/tree/0.2.0)** - Author of Inline TOC. The parser, layout, navigation, Markdown conversion, commands, styles and tests are adapted from version 0.2.0.
+
+4. **[YISH](https://github.com/mokeyish/obsidian-enhancing-export)** - Export presets, filters and templates are adapted from Enhancing Export 1.11.4. See the [MIT notice](licenses/Enhancing-Export-MIT.txt) and the credits and terms in the [TeX resources](src/export/textemplate).
 
 ### Enhancements by Note Assistant
 Building on these foundations, this plugin adds:

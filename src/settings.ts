@@ -1,4 +1,5 @@
 import { DEFAULT_TOC_SETTINGS, type Settings as TocSettings } from './toc/options';
+import { normalizeExport, type ExportSettings } from './export/config';
 import { t } from './i18n/helpers';
 
 export type NumberingModule = 'headings' | 'formulas';
@@ -18,6 +19,7 @@ export interface NumberingOwnershipStore {
 }
 
 export interface NoteAssistantSettings {
+    myExport: ExportSettings;
     dataVersion: 2;
     myHeadings: MyHeadingsSettings;
     myFormulas: MyFormulasSettings;
@@ -96,6 +98,7 @@ export const DEFAULT_OWNERSHIP_STORE: NumberingOwnershipStore = {
 };
 
 export const DEFAULT_SETTINGS: NoteAssistantSettings = {
+    myExport: normalizeExport(null),
     dataVersion: 2,
     myHeadings: DEFAULT_MY_HEADINGS_SETTINGS,
     myFormulas: DEFAULT_MY_FORMULAS_SETTINGS,
@@ -242,6 +245,7 @@ export function normalizeSettings(value: unknown): NoteAssistantSettings {
         myHeadings,
         myFormulas,
         myToc: normalizeToc(root.myToc),
+        myExport: normalizeExport(root.myExport),
         refreshInterval: boundedInteger(root.refreshInterval, DEFAULT_SETTINGS.refreshInterval, 100, 60000),
         ownership: {
             version: 1,

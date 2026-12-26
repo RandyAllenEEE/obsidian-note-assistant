@@ -181,3 +181,40 @@ div.number-headings-question {
     display: block;
   }
 }
+
+.na-export .setting-item-control {
+  min-width: 0;
+}
+
+.na-export .setting-item-control :is(textarea, input[type="text"], select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.na-export .setting-item-control :is(textarea, .na-export-path) {
+  flex: 1;
+}
+
+.na-export textarea {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  resize: vertical;
+}
+
+.na-export-warning {
+  color: var(--text-error);
+  overflow-wrap: anywhere;
+}
+
+.na-export-warning:not(:empty) {
+  margin-bottom: var(--size-4-3);
+}
+
+.na-export-paths,
+.na-export-details {
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

@@ -1,6 +1,7 @@
 import { fieldsFor, settingsOf } from "./utils/settings/fields";
 import { settingsWriter, watchExit, reportApplyError } from "./utils/settings/lifecycle";
-import { App, Plugin } from 'obsidian';
+import { App, Platform, Plugin } from 'obsidian';
+import type { ExportManager } from './export/manager';
 import { ManagedNumberRecord, normalizeSettings, NoteAssistantSettings, NumberingModule } from './settings';
 import { SearchableTab, SettingsTree } from './searchable-settings';
 import type { Fields } from './searchable-settings';
@@ -23,6 +24,7 @@ export default class NoteAssistantPlugin extends Plugin {
     formulasManager: FormulasManager;
     autoNumberingController: AutoNumberingController;
     tocManager: TocManager;
+    exportManager?: ExportManager;
 
     async onload() {
         watchExit(this, this.settingsWriter);
@@ -80,10 +82,20 @@ export default class NoteAssistantPlugin extends Plugin {
             }
         });
 
+        if (Platform.isDesktopApp) {
+            try {
+                const { ExportManager } = await import('./export/manager');
+                this.exportManager = new ExportManager(this);
+                this.exportManager.onload();
+            } catch (error) {
+                console.error('Could not initialize Note Assistant export', error);
+            }
+        }
         this.addSettingTab(new NoteAssistantSettingsTab(this.app, this));
     }
 
     onunload() {
+        this.exportManager?.onunload();
         void this.settingsWriter.stop().catch(reportApplyError);
         console.log('Unloading Note Assistant...');
         this.headingsManager?.onunload();
@@ -225,6 +237,17 @@ class NoteAssistantSettingsTab extends SearchableTab {
             el => renderTocSettings(el, this.plugin.tocManager, () =>
                 this.refreshSettings())
         );
+
+        const exporter = this.plugin.exportManager;
+        if (exporter) this.addPluginSection(
+            containerEl, 'module.export',
+            () => exporter.settings.enabled,
+            async enabled => {
+                exporter.settings.enabled = enabled;
+                await this.plugin.saveSettings();
+            },
+            el => exporter.renderSettings(el, () => this.refreshSettings())
+        );
     }
 
     addPluginSection(
@@ -236,6 +259,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
     ) {
         const section = containerEl.group(containerEl.page(key), key);
         const aliases: Record<string, string[]> = {
+            'module.export': ['Pandoc', 'PDF', 'Word', 'Export'],
             'module.headings': [t('headings.autoNumber'), t('shifter.title'), 'heading numbering'],
             'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation'],
             'module.toc': ['TOC', 'Inline TOC', 'table of contents', t('toc.command.insert')]
