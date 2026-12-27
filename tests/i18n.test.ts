@@ -17,11 +17,13 @@ import { formatFrontMatterDiagnostic, formatSaveError } from '../src/i18n/diagno
 import {
     getCurrentLocale,
     interpolateTranslation,
+    localizePluginManifest,
     normalizeLocale,
     t,
 } from '../src/i18n/helpers';
 import en from '../src/i18n/locales/en';
 import zh from '../src/i18n/locales/zh';
+import manifest from '../manifest.json';
 import { FrontMatterDiagnostic, FrontMatterValidationError } from '../src/utils/frontmatter';
 
 describe('i18n', () => {
@@ -74,6 +76,35 @@ describe('i18n', () => {
 
     it('keeps the English and Chinese dictionaries in exact key parity', () => {
         expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort());
+    });
+
+    it.each(['zh', 'zh-CN', 'zh_TW', 'zh-HK'])('localizes only display metadata in %s and restores it on unload', language => {
+        languageState.value = language;
+        const owner = { manifest: { ...manifest }, register: vi.fn() };
+        localizePluginManifest(owner);
+        expect(owner.manifest).toEqual({ ...manifest, name: '笔记助手', description: zh['plugin.description'] });
+        expect(owner.register).toHaveBeenCalledOnce();
+        owner.register.mock.calls[0][0]();
+        expect(owner.manifest).toEqual(manifest);
+    });
+
+    it.each(['en', 'fr'])('keeps the published metadata unchanged in %s', language => {
+        languageState.value = language;
+        const owner = { manifest: { ...manifest }, register: vi.fn() };
+        localizePluginManifest(owner);
+        expect(owner.manifest).toEqual(manifest);
+        expect(owner.register).not.toHaveBeenCalled();
+        expect(t('plugin.name')).toBe(manifest.name);
+        expect(t('plugin.description')).toBe(manifest.description);
+    });
+
+    it('does not overwrite a display name changed by another component on unload', () => {
+        languageState.value = 'zh';
+        const owner = { manifest: { ...manifest }, register: vi.fn() };
+        localizePluginManifest(owner);
+        owner.manifest.name = 'Custom';
+        owner.register.mock.calls[0][0]();
+        expect(owner.manifest).toEqual({ ...manifest, name: 'Custom' });
     });
 
     it('interpolates declared parameters and leaves missing placeholders visible', () => {

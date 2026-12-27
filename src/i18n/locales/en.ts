@@ -1,4 +1,6 @@
 const en = {
+    'plugin.name': 'Note Assistant',
+    'plugin.description': 'Number headings and equations, restructure sections, add tables of contents and export notes with Pandoc on desktop.',
     'outline.show': "Open sidebar outline",
     'outline.tree': "Focus outline",
     'outline.reset': "Reset outline",

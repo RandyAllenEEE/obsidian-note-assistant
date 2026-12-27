@@ -37,6 +37,21 @@ export function getCurrentLocale(): SupportedLocale {
     return normalizeLocale(readObsidianLanguage());
 }
 
+// Obsidian reads this instance's display fields when registering the native
+// settings tab and commands. Never write localized values to manifest.json.
+export function localizePluginManifest(plugin: Pick<Obsidian.Plugin, 'manifest' | 'register'>): void {
+    if (getCurrentLocale() !== 'zh') return;
+    const manifest = plugin.manifest;
+    const { name, description } = manifest;
+    const translated = locales.zh;
+    manifest.name = translated['plugin.name'];
+    manifest.description = translated['plugin.description'];
+    plugin.register(() => {
+        if (manifest.name === translated['plugin.name']) manifest.name = name;
+        if (manifest.description === translated['plugin.description']) manifest.description = description;
+    });
+}
+
 export function interpolateTranslation(template: string, params: TranslationParams = {}): string {
     return template.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (placeholder, key: string) => {
         const value = params[key];

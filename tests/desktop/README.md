@@ -9,6 +9,7 @@ node tests/desktop/run.cjs matrix
 node tests/desktop/run.cjs toolbar
 node tests/desktop/run.cjs locate
 node tests/desktop/run.cjs settings
+node tests/desktop/run.cjs locale
 node tests/desktop/run.cjs structure
 node tests/desktop/run.cjs shifter
 node tests/desktop/run.cjs adapters
@@ -25,6 +26,10 @@ The adapters suite checks Canvas group membership, selected text and file cards,
 The toolbar suite uses mouse and keyboard input to drag the six-stop slider, toggle all branches, fold filtered results, select duplicate matches, dismiss invalid searches, preview and jump. It checks that the first Enter focuses the outline, the second jumps, and filtering leaves saved folds unchanged. Jumping to a matching heading can expand its parents.
 
 The locate suite checks the button to the left of search, the heading menu and the command. It checks centering, duplicate titles, repeated commands, filtered results, branch preservation, automatic expansion, and a reversed selection away from the viewport. It also checks nested PDF bookmarks on the same page and navigation to another page.
+
+## Plugin name and language
+
+The locale suite opens the settings sidebar and installed plugin list in Chinese and English. It checks that unloading restores the original metadata, that enabling the plugin again restores the translation and that the on-disk manifest stays unchanged. Screenshots are saved as `plugins-zh.png` and `plugins-en.png` under `build/outline-lab`.
 
 ## Heading editor commands
 

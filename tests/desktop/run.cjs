@@ -7,7 +7,7 @@ const exe = process.env.OBSIDIAN_EXECUTABLE;
 if (process.platform !== 'win32' || !exe || !path.isAbsolute(exe) || !fs.existsSync(exe))
   throw Error('Set OBSIDIAN_EXECUTABLE to the Windows Obsidian executable.');
 const scenario = process.argv[2];
-const scenarios = ['matrix', 'reading', 'toolbar', 'locate', 'settings', 'structure', 'adapters', 'shifter'];
+const scenarios = ['matrix', 'reading', 'toolbar', 'locate', 'settings', 'structure', 'adapters', 'shifter', 'locale'];
 if (!scenarios.includes(scenario)) throw Error('Choose one of ' + scenarios.join(', '));
 const root = path.resolve(__dirname, '../../build/outline-lab');
 fs.mkdirSync(root, { recursive: true });

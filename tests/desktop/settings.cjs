@@ -20,7 +20,7 @@ module.exports = async ({ ev, assert, sleep, until, call, sessionId, fs, path, r
     const snap = await call('Page.captureScreenshot', { format: 'png' }, settingsSession);
     fs.writeFileSync(path.join(root, name + '.png'), Buffer.from(snap.data, 'base64'));
   };
-  const inspect = () => ev(`settingsDoc.body.innerText.split('Note Assistant').at(-1).slice(-420)`);
+  const inspect = () => ev(`settingsDoc.body.innerText.split(na.manifest.name).at(-1).slice(-420)`);
   const click = async (name, selector = '') => {
     const clicked = await ev(`(() => {
       const el = row(${JSON.stringify(name)});

@@ -1,6 +1,6 @@
 {
     "name": "obsidian-note-assistant",
-    "version": "2.1.3",
+    "version": "2.2.0",
     "description": "Heading and formula numbering, structural editing, tables of contents and desktop export for Obsidian.",
     "main": "main.js",
     "scripts": {

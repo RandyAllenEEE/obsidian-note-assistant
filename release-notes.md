@@ -1,5 +1,21 @@
 # Release notes
 
+## 2.2.0
+
+### 笔记助手
+
+- 中文界面下，设置侧栏、已安装插件列表和插件说明跟随 Obsidian 语言。插件加载前仍可能显示英文名 Note Assistant。
+- 新增整节升级和降级命令，同时调整子标题。支持多选区、光标跟随和一次撤销。原有插入标题命令支持多光标，每段只转换首行。
+- 修复子列表退格误改标签、首行标题判断和从代码块内部开始选择时的误判。改进大纲重命名、链接更新和阅读位置记录。
+- 升级只需替换三个插件文件，保留现有设置和阅读记录。最低版本仍为 Obsidian 1.13.4。参阅[中文使用说明](https://github.com/RandyAllenEEE/obsidian-note-assistant/blob/2.2.0/README_zh-CN.md)。
+
+### Note Assistant
+
+- Show the localized name and description in Chinese settings after the plugin loads. Other languages retain the English name.
+- Promote or demote whole sections, edit several selections in one undo step and keep cursors with their text. Smart insert changes only the first line of each selection.
+- Protect list tags, code blocks, equations and generated contents. Improve heading links, outline edits and reading position recovery.
+- Keep existing settings and reading history. Requires Obsidian 1.13.4 or later.
+
 ## 2.1.3
 
 - Enable the sidebar outline and inline tables of contents independently. If you had disabled the old table of contents switch, both stay off after upgrading.

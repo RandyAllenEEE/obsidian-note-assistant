@@ -1,6 +1,8 @@
 import type en from './en';
 
 const zh = {
+    'plugin.name': '笔记助手',
+    'plugin.description': '为标题和公式编号，调整章节层级，生成目录和侧边栏大纲，记住阅读位置。桌面端支持通过 Pandoc 导出笔记。',
     'outline.show': "打开侧边栏大纲",
     'outline.tree': "切换到大纲",
     'outline.reset': "重置大纲",
@@ -338,10 +340,10 @@ const zh = {
     'toc.choice.none': '无',
     'toc.choice.liveBlock': '实时块',
     'toc.choice.markdown': 'Markdown',
-    'toc.compat.blocked': '另一个插件已在渲染 {languages} 块。请停用它并重新加载，让 Note Assistant 来渲染。',
-    'toc.compat.ok': 'Note Assistant 会渲染 toc 和 table-of-contents 代码块。',
+    'toc.compat.blocked': '另一个插件已在渲染 {languages} 块。请停用它并重新加载，让笔记助手来渲染。',
+    'toc.compat.ok': '笔记助手会渲染 toc 和 table-of-contents 代码块。',
 
-    'settings.title': 'Note Assistant 设置',
+    'settings.title': '笔记助手设置',
     'settings.global': '全局设置',
     'settings.refreshInterval': '自动编号刷新间隔',
     'settings.refreshIntervalDescription': '失焦后触发自动编号前的等待时间（毫秒）',

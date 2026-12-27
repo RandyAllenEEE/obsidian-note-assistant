@@ -1,14 +1,23 @@
-# Developing the plugin
+# Developing Note Assistant
 
-## How to setup your development environment
+## Build and test
 
-1. Clone your repo to a local development folder. For convenience, you can place this folder in your `.obsidian/plugins/your-plugin-name` folder.
-2. Install Node.js 20 or newer, then run `npm i` in the command line under your repo folder.
-3. Run `npm run build` to compile the plugin, or `npm run dev` to watch for changes.
-4. Run `npm run check` before committing; it performs type checking, unit tests, and a production build.
-5. Reload Obsidian to load the new version of your plugin.
-6. Enable plugin in settings window.
-7. For updates to the Obsidian API run `npm update` in the command line under your repo folder.
+Use Node.js 24 to match [GitHub Actions](.github/workflows/release.yml). Work in a disposable vault with the plugin ID `obsidian-note-assistant`.
+
+```sh
+npm ci
+npm run check
+```
+
+The check runs TypeScript, Vitest and a production build. The three installable files are `build/main.js`, `build/manifest.json` and `build/styles.css`. Run `npm run dev` to rebuild during development.
+
+Set `PANDOC_TEST` to the absolute path of the Pandoc executable and `PDF_TEST_ENGINE` to an available PDF engine to include the real export tests. The mobile startup test uses stubbed APIs. The [desktop test guide](tests/desktop/README.md) covers the native settings window, editor, reading positions and other views in an isolated Windows profile.
+
+## Localized display names
+
+Keep the stable ID and English metadata in `manifest.json`. At startup `localizePluginManifest` applies the display name and description to the plugin's runtime manifest before registering commands and the native settings tab. Cleanup restores only fields that still hold this plugin's translations. The installed file remains unchanged.
+
+Keep both dictionaries in `src/i18n/locales/` in sync. Run the `locale` desktop scenario after changing either display field. Check Chinese, disable and re-enable, then check English. Test screenshots stay under `build/outline-lab/`.
 
 ## Checking Inline TOC and numbering in Obsidian
 
@@ -50,27 +59,11 @@ $$x=1$$
 4. Switch the first list back to live and alternate between the two views. The section list should still show only Model and Summary.
 5. In a separate note with automatic numbering off, insert a Markdown list, rename a heading and wait two seconds. Undo the list refresh, edit an ordinary paragraph and check that the list stays unchanged until a manual refresh.
 
-## Releasing new releases
+## Release checklist
 
-* Update your `manifest.json` with your new version number, such as `1.0.1`, and the minimum Obsidian version required for your latest release.
-* Update your `versions.json` file with `"new-plugin-version": "minimum-obsidian-version"` so older versions of Obsidian can download an older version of your plugin that's compatible.
-* Update `README.md` with info about the release.
-* Update `package.json` with the new version.
-* Push the changes to Github.
-* Create new GitHub release using your new version number as the "Tag version". Use the exact version number, don't include a prefix `v`. See here for an example: <https://github.com/obsidianmd/obsidian-sample-plugin/releases>
-* Upload the files `manifest.json`, `main.js`, `styles.css` as binary attachments.
-* Publish the release.
+1. Update the version in `manifest.json`, `package.json`, both package entries in `package-lock.json` and the minimum app version mapping in `versions.json`. Add a matching section to [release notes](release-notes.md) and update both user guides.
+2. Run `npm run check` and `node .github/scripts/release.mjs verify X.Y.Z`, substituting the version. Use `node .github/scripts/release.mjs stage build build/release-X.Y.Z` to verify and copy the three attachments to a new directory.
+3. Push the tested commit to `master` and wait for the branch checks. For a release, tag that exact commit with the version number without a prefix. Push only that tag. The tag workflow rebuilds the plugin, checks the attachments and publishes the GitHub release.
+4. Verify the release tag, notes and three files. For a local upgrade, back up and replace only those three files. Preserve `data.json` and `markdown-states.json`.
 
-## Adding your plugin to the community plugin list
-
-* Publish an initial version.
-* Make sure you have a `README.md` file in the root of your repo.
-* Make a pull request at <https://github.com/obsidianmd/obsidian-releases> to add your plugin.
-
-## Manually installing the plugin
-
-* Copy over `main.js`, `styles.css`, `manifest.json` to your vault `VaultFolder/.obsidian/plugins/your-plugin-id/`. (There is a shortcut in the Makefile: `make local-deploy`)
-
-## Obsidian API Documentation
-
-See <https://github.com/obsidianmd/obsidian-api>
+See the [Obsidian API](https://github.com/obsidianmd/obsidian-api) and the [sample plugin](https://github.com/obsidianmd/obsidian-sample-plugin).

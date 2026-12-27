@@ -6,7 +6,7 @@ import { ManagedNumberRecord, normalizeSettings, NoteAssistantSettings, Numberin
 import { SearchableTab, SettingsTree } from './searchable-settings';
 import type { Fields } from './searchable-settings';
 import en from './i18n/locales/en';
-import { t } from './i18n/helpers';
+import { localizePluginManifest, t } from './i18n/helpers';
 
 import { HeadingsManager } from './headings/manager';
 import { renderHeadingsSettings } from './headings/settings-ui';
@@ -32,6 +32,7 @@ export default class NoteAssistantPlugin extends Plugin {
     exportManager?: ExportManager;
 
     async onload() {
+        localizePluginManifest(this);
         watchExit(this, this.settingsWriter);
         console.log('Loading Note Assistant...');
         console.log('Loading Settings...');
