@@ -14,11 +14,11 @@ Under **Sidebar outline**, turn on **Enable sidebar outline** to open it for the
 
 Click a stop on the level slider or drag to preview the outline at each level. The leftmost stop shows top-level headings only. The rightmost stop expands through H5, revealing H6. Use **Collapse all** or **Expand all** beside the slider to toggle the whole outline, including deeper PDF bookmarks. Reset clears the search and restores the note's default level.
 
-Search supports literal text and optional regular expressions. While searching, the slider and fold controls affect only the results. Clearing the search restores your previous folds and outline scroll position. Use Up and Down to choose a result and Enter to focus it in the outline. In the outline, arrow keys or H/J/K/L move between headings and expand or collapse branches. Space previews the destination. Enter jumps and returns focus to the note. Escape clears a search or leaves the outline. Use / to search, gg and Shift+G for the first and last rows, and zz to center the selection.
+Search supports literal text and optional regular expressions. While searching, the slider and fold controls affect only the results. Clearing the search restores your previous folds and outline scroll position. Jumping to a result can expand its parent headings. Use Up and Down to choose a result and Enter to focus it in the outline. In the outline, arrow keys or H/J/K/L move between headings and expand or collapse branches. Space previews the destination. Enter jumps and returns focus to the note. Escape clears a search or leaves the outline. Use / to search, gg and Shift+G for the first and last rows, and zz to center the selection.
 
 Click **Locate current heading** just to the left of the search box to reveal the heading at the center of the Markdown view or the current PDF bookmark. This clears the search and opens the heading and its parents. Other branches, the document position and the editor selection stay unchanged. The same action is available in the outline menu, a heading's context menu and the command palette.
 
-Right-click to copy, rename, change heading levels or delete a section. Renaming updates matching links in other Markdown files separately. Undo in the current editor affects that note alone. Enable section dragging explicitly to move a section before, inside or after another section. Dragging into a descendant and moves outside H1–H6 are rejected.
+Right-click to copy, rename, change heading levels or delete a section. Renaming updates matching links in other Markdown files separately. Undo in the current editor affects that note alone. Enable section dragging explicitly to move a section before, inside or after another section. Moves into a descendant, moves outside H1–H6 and moves that hide headings inside an unfinished code block are rejected.
 
 The sidebar can also navigate PDF bookmarks, Canvas, Bases and Kanban. Canvas links display their URLs by default. Enabling title requests contacts the linked websites. Selecting a text or Markdown card shows the headings inside it. Optional Canvas keys include H/J/K/L for direction, I to edit, ZZ to zoom, ZA to fit and Escape to deselect.
 
@@ -56,7 +56,7 @@ Use expressions such as `${metadata.title ?? currentFileName}` and `${options.te
 
 ### Verification
 
-Run `npm run check` for type checking, Vitest and the production build. Set `PANDOC_TEST` to the absolute executable path to include real conversions. Set `PDF_TEST_ENGINE` to an installed engine name to include PDF. The mobile test starts a bundled plugin with stubbed mobile APIs and checks that desktop dependencies are never requested.
+Run `npm run check` for type checking, Vitest and the production build. Set `PANDOC_TEST` to the absolute executable path to include real conversions. Set `PDF_TEST_ENGINE` to an installed engine name to include PDF. The mobile test starts a bundled plugin with stubbed mobile APIs and checks that desktop dependencies are never requested. See the [desktop regression tests](tests/desktop/README.md) for isolated checks of navigation, editing, reading positions and settings.
 
 ## What's New in v2.1.3
 
@@ -152,7 +152,7 @@ Rapidly reorganize your document structure with powerful hotkeys.
 3. Place the files into this folder.
 4. Restart Obsidian and enable Note Assistant.
 
-For upgrades, replace the three release files in the existing folder and keep `data.json`.
+For upgrades, replace only the three release files. Keep `data.json` and, if present, `markdown-states.json` to preserve your preferences and reading positions.
 
 ### Manual Build
 ```bash
@@ -230,6 +230,8 @@ This plugin is built upon the brilliant work of the open-source community. We wa
 
 4. **[YISH](https://github.com/mokeyish/obsidian-enhancing-export)** - Export presets, filters and templates are adapted from Enhancing Export 1.11.4. See the [MIT notice](licenses/Enhancing-Export-MIT.txt) and the credits and terms in the [TeX resources](src/export/textemplate).
 
+5. **[the_tree](https://github.com/guopenghui)** created **[Quiet Outline](https://github.com/guopenghui/obsidian-quiet-outline)**. Note Assistant adapts its sidebar outline, heading navigation, reading position features and support for PDF, Canvas, Bases and Kanban from the [0.5.22 codebase](https://github.com/guopenghui/obsidian-quiet-outline/tree/96ae2692543d7443da8f9a422d1a2a611db4bf41). See the [Quiet Outline MIT notice](licenses/Quiet-Outline-MIT.txt).
+
 ### Enhancements by Note Assistant
 Building on these foundations, this plugin adds:
 - **Integrated Formula Numbering**: A new engine for numbering math blocks with LaTeX tags.
@@ -245,6 +247,8 @@ MIT License
 Copyright (c) 2026 Randy Allen
 
 The [MIT license](LICENSE) covers Note Assistant and preserves the Number
-Headings copyright notice. The built plugin also includes the
-[Heading Shifter MIT notice](licenses/Heading-Shifter-MIT.txt) and
-[Inline TOC MIT notice](licenses/Inline-TOC-MIT.txt).
+Headings copyright notice. The built plugin also includes MIT notices for
+[Heading Shifter](licenses/Heading-Shifter-MIT.txt),
+[Inline TOC](licenses/Inline-TOC-MIT.txt),
+[Enhancing Export](licenses/Enhancing-Export-MIT.txt) and
+[Quiet Outline](licenses/Quiet-Outline-MIT.txt).

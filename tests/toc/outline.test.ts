@@ -171,17 +171,36 @@ describe('safe section edits', () => {
     expect(run(1, 'remove')).toBe('# A\none\n### B\nthree\n# D\nfour');
     const setext = 'Title\n===\nbody\n';
     expect(applyEditsToText(setext, sectionEdits(setext, rows(setext)[0], 'down'))).toBe('## Title\nbody\n');
+    const windows = 'Title\r\n===\r\nbody\r\n';
+    expect(applyEditsToText(windows, sectionEdits(windows, rows(windows)[0], 'down'))).toBe('## Title\r\nbody\r\n');
+  });
+  it('leaves the Kanban settings footer in place when deleting or moving the last lane', () => {
+    const footer = '%% kanban:settings\n~~~\n{"kanban-plugin":"board"}\n~~~\n%%\n';
+    const source = '## Todo\n- [ ] A\n\n## Done\n- [x] B\n\n' + footer;
+    const [todo, done] = rows(source);
+    expect(applyEditsToText(source, sectionEdits(source, done, 'remove'))).toBe('## Todo\n- [ ] A\n\n' + footer);
+    expect(applyEditsToText(source, sectionEdits(source, done, 'before', '', todo)))
+      .toBe('## Done\n- [x] B\n\n## Todo\n- [ ] A\n\n' + footer);
+  });
+  it('rejects a move that would hide another heading inside an unfinished fence', () => {
+    const source = '# Keep\nbody\n# Draft\n~~~js\nfoo()';
+    const [keep, draft] = rows(source);
+    expect(sectionEdits(source, draft, 'before', '', keep)).toEqual([]);
+  });
+  it('keeps examples of a board footer inside a normal section', () => {
+    const source = '# Guide\n~~~md\n%% kanban:settings\n{}\n%%\n~~~\n%% unrelated note %%';
+    expect(applyEditsToText(source, sectionEdits(source, rows(source)[0], 'remove'))).toBe('');
   });
   it('maps both a whole-note and section TOC through the same structural edit', () => {
     const mark = '<!-- inline-toc -->\nold\n<!-- /inline-toc -->\n';
     const source = mark + note.replace('one', 'one\n' + mark.replace('toc -->', 'toc scope=section -->'));
     const r = rows(source);
     const edits = sectionEdits(source, r[1], 'inside', '', r[4]);
-    const ctx: any = {
+    const ctx = {
       headingSettings: DEFAULT_MY_HEADINGS_SETTINGS,
       stripNumbers: false,
-      style: { linkFormat: 'wiki', titleLine: false },
-    };
+      style: { linkFormat: 'wiki', titleLine: 'none' },
+    } as const;
     const after = applyEditsToText(source, edits);
     const all = composeRefresh(source, edits, ctx);
     expect(applyEditsToText(source, all)).toBe(applyChanges(after, refreshChanges(after, ctx).changes));
@@ -193,6 +212,41 @@ describe('safe section edits', () => {
       '[link](A%20B.md#Now%20New)'
     );
     expect(renameReference('[[#Other]]', 'Before', 'After')).toBeUndefined();
+  });
+  it('only renames the destination fragment, never text inside aliases or link titles', () => {
+    expect(renameReference('[[Note|See #Old]]', 'Old', 'New')).toBeUndefined();
+    expect(renameReference('![[Note|#Old]]', 'Old', 'New')).toBeUndefined();
+    expect(renameReference('[[Note#Old|#Old]]', 'Old', 'New')).toBe('[[Note#New|#Old]]');
+    expect(renameReference('![[Note#Parent#Old|#Old]]', 'Old', 'New')).toBe('![[Note#Parent#New|#Old]]');
+    expect(renameReference('[[Note#Old#Child]]', 'Old', 'New')).toBe('[[Note#New#Child]]');
+    expect(renameReference('[[Note#^Old]]', 'Old', 'New')).toBeUndefined();
+    expect(renameReference('[ref](Note.md#Old%20heading "see #Old")', 'Old heading', 'New'))
+      .toBe('[ref](Note.md#New "see #Old")');
+    expect(renameReference('[ref](Note.md "See #Old here")', 'Old', 'New')).toBeUndefined();
+    expect(renameReference('[ref](<Note.md#Old heading>)', 'Old', 'New')).toBeUndefined();
+    expect(renameReference('[ref](<My Note.md#Old heading> "alias")', 'Old heading', 'New heading'))
+      .toBe('[ref](<My Note.md#New%20heading> "alias")');
+    expect(renameReference('[ref](Note.md#Gain%20(dB))', 'Gain (dB)', 'Power (W)'))
+      .toBe('[ref](Note.md#Power%20%28W%29)');
+  });
+  it('preserves escaped aliases in tables and nested Markdown labels', () => {
+    expect(renameReference('[[Note#Old\\|Alias]]', 'Old', 'New')).toBe('[[Note#New\\|Alias]]');
+    expect(renameReference('[see [nested] section](Note.md#Old)', 'Old', 'New'))
+      .toBe('[see [nested] section](Note.md#New)');
+    expect(renameReference('[ref](Note.md#%FF)', 'Old', 'New')).toBeUndefined();
+  });
+  it('preserves CRLF and refreshes the table in one edit when moving sections in reading view', () => {
+    const source = ['<!-- inline-toc -->', 'stale', '<!-- /inline-toc -->', '# One', 'body', '# Two', 'end'].join('\r\n');
+    const [one, two] = rows(source);
+    const edits = sectionEdits(source, one, 'after', '', two);
+    const ctx = {
+      headingSettings: DEFAULT_MY_HEADINGS_SETTINGS, stripNumbers: false,
+      style: { linkFormat: 'wiki' as const, titleLine: 'none' as const },
+    };
+    const moved = applyEditsToText(source, composeRefresh(source, edits, ctx));
+    expect(moved).toContain('# Two\r\nend\r\n# One\r\nbody');
+    expect(moved).not.toMatch(/stale|[^\r]\n/);
+    expect(refreshChanges(moved, ctx).changes).toHaveLength(0);
   });
   it('shares hooks across panels and restores the original instance method', () => {
     const source = { fn: (n: number) => n + 1 },

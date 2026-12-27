@@ -5,6 +5,7 @@ import { reportApplyError, watchExit } from '../utils/settings/lifecycle';
 import { t } from '../i18n/helpers';
 import {
   directed,
+  isMarkdownPath,
   mergeProgress,
   movePaths,
   readProgress,
@@ -306,7 +307,7 @@ export class PositionManager {
   }
 
   save(path: string, patch: Progress) {
-    if (!this.active || !path.endsWith('.md')) return;
+    if (!this.active || !isMarkdownPath(path)) return;
     const row = this.rows[path] || {};
     if (mergeProgress(row, patch, this.prefs)) {
       this.rows[path] = row;
@@ -314,7 +315,10 @@ export class PositionManager {
     }
   }
   move(path: string, next?: string) {
-    if (this.loaded && movePaths(this.rows, path, next)) this.persist();
+    if (!this.loaded) return;
+    // Only files are direct keys. A renamed folder can have any extension.
+    const converted = this.rows[path] && next && !isMarkdownPath(next);
+    if (movePaths(this.rows, path, converted ? undefined : next)) this.persist();
   }
   private persist() {
     void this.queue.request(this.prefs.delay * 1000).catch(reportApplyError);

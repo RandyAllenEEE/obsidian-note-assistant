@@ -11,7 +11,19 @@ export function section(source: string, tree: Branch[], row: Branch) {
   const offset = (n: number) =>
     n >= lines.length ? source.length : lines.slice(0, n).reduce((total, line) => total + line.length + 1, 0);
   const from = offset(row.line!);
-  const to = offset(tree[row.end]?.line ?? lines.length);
+  let end = tree[row.end]?.line ?? lines.length;
+  // The trailing settings comment belongs to the board, not the last lane.
+  if (end === lines.length && source.includes('kanban:settings')) {
+    let last = end - 1;
+    while (last > row.line! && !lines[last].trim()) last--;
+    if (lines[last].trim() === '%%') {
+      for (let i = last - 1; i > row.line!; i--) {
+        if (/^%%\s*kanban:settings\s*$/.test(lines[i])) end = i;
+        if (lines[i].trimStart().startsWith('%%')) break;
+      }
+    }
+  }
+  const to = offset(end);
   const atx = /^\s*#{1,6}(?:\s|$)/.test(lines[row.line!]);
   const body = offset(row.line! + (atx ? 1 : 2));
   return { from, to, body };
@@ -70,7 +82,7 @@ export function sectionEdits(source: string, row: Branch, op: Operation, name = 
     } else
       edits.push({
         from: start,
-        to: offsets[n + 1] + lines[n + 1].length,
+        to: offsets[n + 1] + lines[n + 1].replace(/\r$/, '').length,
         text: '#'.repeat(level) + ' ' + node.title,
       });
   }
@@ -81,10 +93,14 @@ export function sectionEdits(source: string, row: Branch, op: Operation, name = 
     source.slice(from, to),
     edits.map((e) => ({ ...e, from: e.from - from, to: e.to - from }))
   );
-  if (pos === source.length && pos !== to && !source.endsWith('\n')) text = '\n' + text;
-  if (pos < source.length && !text.endsWith('\n')) text += '\n';
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  if (pos === source.length && pos !== to && !source.endsWith('\n')) text = eol + text;
+  if (pos < source.length && !text.endsWith('\n')) text += eol;
   if (pos === to || pos === from) return edits;
-  return [cut, { from: pos, to: pos, text }];
+  const move = [cut, { from: pos, to: pos, text }];
+  // A trailing unfinished fence or comment can swallow the next section after a move.
+  if (markdownRows(applyEditsToText(source, move)).length !== tree.length) return [];
+  return move;
 }
 
 // Map a refresh on the resulting document back into the original transaction.
@@ -97,17 +113,22 @@ export function composeRefresh(source: string, edits: TextEdit[], ctx: RenderCon
   if (!changes.length) return edits;
   const offsets = [0];
   for (let i = 0; i < after.length; i++) if (after[i] === '\n') offsets.push(i + 1);
+  // Offsets in a vault read count both CR and LF. Split only on LF so CodeMirror
+  // keeps the CR as a character throughout both transactions.
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
   const first = ChangeSet.of(
     normalizeEdits(source, edits).map((e) => ({ ...e, insert: e.text })),
-    source.length
+    source.length,
+    '\n'
   );
   const second = ChangeSet.of(
     changes.map((c) => ({
       from: offsets[c.from.line],
       to: offsets[c.to.line] + c.to.ch,
-      insert: c.text,
+      insert: c.text.replace(/\n/g, eol),
     })),
-    after.length
+    after.length,
+    '\n'
   );
   const result: TextEdit[] = [];
   first
@@ -116,25 +137,64 @@ export function composeRefresh(source: string, edits: TextEdit[], ctx: RenderCon
   return result;
 }
 
-// Change only the fragment. Preserve aliases, embedding, relative paths and Markdown labels.
+// Isolate the destination before looking for a hash. Labels, aliases and optional
+// Markdown titles can contain hashes of their own.
+function linkDestination(link: string) {
+  const open = link.startsWith('!') ? 1 : 0;
+  if (link[open] !== '[') return;
+  if (link.startsWith('[[', open) && link.endsWith(']]')) {
+    const alias = link.indexOf('|');
+    // In a Markdown table the separator is escaped as \| and must stay escaped.
+    let end = alias < 0 ? link.length - 2 : alias;
+    if (alias >= 0 && link[alias - 1] === '\\') end--;
+    return { start: open + 2, end, wiki: true };
+  }
+  let depth = 0;
+  let i = open;
+  for (; i < link.length; i++) {
+    if (link[i] === '\\') i++;
+    else if (link[i] === '[') depth++;
+    else if (link[i] === ']' && --depth === 0) break;
+  }
+  if (link[i + 1] !== '(' || !link.endsWith(')')) return;
+  i += 2;
+  while (i < link.length && /\s/.test(link[i])) i++;
+  if (link[i] === '<') {
+    const end = link.indexOf('>', i + 1);
+    if (end > i) return { start: i + 1, end, wiki: false };
+    return;
+  }
+  const start = i;
+  for (; i < link.length; i++) {
+    if (link[i] === '\\') i++;
+    else if (link[i] === '(') depth++;
+    else if (link[i] === ')') {
+      if (depth === 0) break;
+      depth--;
+    } else if (/\s/.test(link[i])) break;
+  }
+  return { start, end: i, wiki: false };
+}
+
 export function renameReference(original: string, old: string, name: string): string | undefined {
-  const wiki = /^!?\[\[/.test(original);
-  const match = (wiki ? /#([^|\]]+)(?=[|\]])/ : /\]\(<?[^#]*#([^\s)>]+)/).exec(original);
-  if (!match) return;
-  const fragment = match[1];
-  let decoded = fragment;
-  if (!wiki)
-    try {
-      decoded = decodeURIComponent(fragment);
-    } catch {
-      return;
+  const dest = linkDestination(original);
+  if (!dest) return;
+  const { start, end, wiki } = dest;
+  const parts = original.slice(start, end).split('#');
+  const target = linkTarget(old).toLowerCase();
+  if (!target || parts.length < 2) return;
+  for (let i = 1; i < parts.length; i++) {
+    let value = parts[i];
+    if (!wiki) {
+      try {
+        value = decodeURIComponent(value);
+      } catch {
+        return;
+      }
     }
-  if (decoded.trim().toLowerCase() !== linkTarget(old).toLowerCase()) return;
-  const next = linkTarget(name);
-  const start = match.index + match[0].length - fragment.length;
-  return (
-    original.slice(0, start) +
-    (wiki ? next : encodeURIComponent(next).replace(/\(/g, '%28').replace(/\)/g, '%29')) +
-    original.slice(start + fragment.length)
-  );
+    if (value.trim().toLowerCase() !== target) continue;
+    const next = linkTarget(name);
+    parts[i] = wiki ? next : encodeURIComponent(next).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return original.slice(0, start) + parts.join('#') + original.slice(end);
+  }
 }

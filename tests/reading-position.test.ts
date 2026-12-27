@@ -126,6 +126,21 @@ describe('independent progress fields', () => {
     h.manager.stop();
     expect(h.writes).toHaveLength(0);
   });
+  it('keeps other notes readable after a file changes extension, including within a renamed folder', async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    await h.manager.configure();
+    h.manager.move('A.md', 'A.txt');
+    h.manager.move('B.md', 'Notes/B.MD');
+    h.manager.move('Notes', 'Renamed');
+    await vi.runAllTimersAsync();
+    expect(Object.keys(JSON.parse(h.writes.at(-1)!))).toEqual(['Renamed/B.MD']);
+    expect(readProgress(h.writes.at(-1)!)).toEqual({ 'Renamed/B.MD': { scroll: 10.5 } });
+  });
+  it('recovers Markdown records from old state containing a converted file', () => {
+    expect(readProgress(JSON.stringify({ 'A.txt': saved, 'B.md': saved }))).toEqual({ 'B.md': saved });
+    expect(() => readProgress('{"unrelated":{}}')).toThrow();
+  });
   it('uses the latest delay, flushes even at zero, and preserves untouched fields', async () => {
     vi.useFakeTimers();
     const h = harness();

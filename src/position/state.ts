@@ -8,6 +8,10 @@ export interface Progress {
 }
 export type ProgressMap = Record<string, Progress>;
 
+export function isMarkdownPath(path: string) {
+  return /\.md$/i.test(path);
+}
+
 function point(p: unknown): p is EditorPosition {
   const v = p as EditorPosition;
   return !!v && Number.isSafeInteger(v.line) && v.line >= 0 && Number.isSafeInteger(v.ch) && v.ch >= 0;
@@ -21,7 +25,13 @@ export function readProgress(json: string): ProgressMap {
   if (!source || typeof source !== 'object' || Array.isArray(source)) throw Error('Invalid reading state');
   const result: ProgressMap = Object.create(null);
   for (const [path, data] of Object.entries(source)) {
-    if (!path.endsWith('.md') || !data || typeof data !== 'object') throw Error('Invalid record');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid record');
+    // Older versions also moved a note's saved position when it became a non-Markdown file.
+    // Discard only recognizable stale positions. Never rewrite an unrelated data format.
+    if (!isMarkdownPath(path)) {
+      if ('cursor' in data || 'scroll' in data || 'expandedKeys' in data) continue;
+      throw Error('Invalid record');
+    }
     const { cursor, scroll, expandedKeys } = data as Progress;
     const row: Progress = {};
     if (range(cursor)) row.cursor = { from: cursor.from, to: cursor.to };

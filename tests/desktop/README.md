@@ -1,4 +1,4 @@
-# Reading-position regression tests on Windows
+# Note Assistant desktop regression tests on Windows
 
 These opt-in tests use the installed Obsidian executable with an isolated profile and a synthetic vault under `build/outline-lab`. They require Node.js with a global WebSocket implementation. Build the plugin first. Set `OBSIDIAN_EXECUTABLE` to the absolute path of Obsidian.exe. Optionally set `OBSIDIAN_ASAR` to a locally installed Obsidian update package to exercise that version.
 
@@ -9,13 +9,19 @@ node tests/desktop/run.cjs matrix
 node tests/desktop/run.cjs toolbar
 node tests/desktop/run.cjs locate
 node tests/desktop/run.cjs settings
+node tests/desktop/run.cjs structure
+node tests/desktop/run.cjs adapters
 ```
 
 Run one instance at a time. The editor and reading view need to render for viewport assertions. The runner connects to an ephemeral loopback debugging port on its own instance and checks the vault path before each test session. It leaves the isolated profiles and result JSON files in the build directory for diagnosis.
 
 The settings suite checks the two native contents pages, all four switch combinations, the appearance and Canvas pages, navigation from settings search, and the saved configuration.
 
-The toolbar suite uses mouse and keyboard input to drag the six-stop slider, toggle all branches, fold filtered results, select duplicate matches, dismiss invalid searches, preview and jump. It checks that the first Enter focuses the outline, the second jumps, and search never overwrites saved folds.
+The structure suite renames a heading through the outline dialog. It checks local references, a generated table of contents, links and embeds in another note, aliases, unrelated targets and the scope of a single undo.
+
+The adapters suite checks Canvas group membership, selected text and file cards, and navigation to a virtualized row in Bases table, cards and list views. The Kanban check uses a simulated board with two lanes. It does not require the third-party plugin.
+
+The toolbar suite uses mouse and keyboard input to drag the six-stop slider, toggle all branches, fold filtered results, select duplicate matches, dismiss invalid searches, preview and jump. It checks that the first Enter focuses the outline, the second jumps, and filtering leaves saved folds unchanged. Jumping to a matching heading can expand its parents.
 
 The locate suite checks the button to the left of search, the heading menu and the command. It checks centering, duplicate titles, repeated commands, filtered results, branch preservation, automatic expansion, and a reversed selection away from the viewport. It also checks nested PDF bookmarks on the same page and navigation to another page.
 
