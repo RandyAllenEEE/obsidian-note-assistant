@@ -108,10 +108,11 @@ The global heading/formula module switches always take precedence. When a module
 ### 🔢 MyHeadings - Intelligent Heading Numbering
 Automatically number headings in your documents to maintain a clear structure.
 
-- **5 Numbering Styles**:
+- **6 Numbering Styles**
   - `1.1.1` (Arabic)
   - `A.A.A` (Uppercase)
   - `a.a.a` (Lowercase)
+  - `I.II.III` (Roman numerals)
   - `一.一.一` (Chinese)
   - `①.①.①` (Circled)
 - **Flexible Configuration**:
@@ -134,8 +135,9 @@ The first plugin to bring scientific paper-style formula numbering to Obsidian.
 ### 🔄 Heading Shifter - Structural Editing
 Rapidly reorganize your document structure with powerful hotkeys.
 
-- **Apply Headings**: Quickly set a line to H1-H6 (Ctrl+1~6).
-- **Shift Levels**: Batch increase/decrease heading levels for selected text.
+- **Apply Headings** sets a level on the selected lines. Bind your own shortcuts in Obsidian.
+- **Shift Levels** adjusts existing headings across one or more selections.
+- **Promote or demote a section** changes a heading and all its descendants in one undo step.
 - **Smart Insert**:
   - **Insert Same Level**: Quickly add a sibling section.
   - **Insert Child**: Quickly add a sub-section.
@@ -202,9 +204,26 @@ Keep personal text outside the generated region between `<!-- inline-toc ... -->
 4. Run the command **"Number Headings"** or **"Number Formulas"** to apply changes immediately.
 
 ### Using Heading Shifter
-- **Increase Level**: `Tab` (if enabled in settings) or custom hotkey.
-- **Decrease Level**: `Shift+Tab` (if enabled) or custom hotkey.
-- **Apply H1-H6**: Map `Ctrl+1` through `Ctrl+6` in Obsidian Hotkeys settings to "Apply Heading 1" etc.
+
+Enable **My Headings** and open the command palette in a Markdown editor. The sidebar can stay closed.
+
+- Put the cursor on a heading and run **Demote section including subheadings**. An H2 and its H3 children become H3 and H4. The next H2 stays put. **Promote section including subheadings** moves the section up one level. A cursor in ordinary text alone selects no section.
+- Select several headings to adjust them together. Each heading changes once, even when you select both parent and child. A selection ending at the start of the next line excludes that line. A section that would cross H1, H6 or the configured lower limit cancels the whole shift.
+- The optional `Tab` and `Shift+Tab` shortcuts still shift just the selected headings. You can assign separate shortcuts for whole sections. **Apply Heading** sets a fixed level on every selected line. Level 0 clears heading markup.
+- With **Insert Heading**, each cursor uses the preceding heading in the original note. Each selection contributes only its first line. Under H2 and H3, **Insert Heading at one level deeper** creates H3 and H4 respectively. A first heading starts at H1.
+
+The edit keeps cursors with their text and skips front matter, fenced code, display math, comment blocks and managed tables of contents. Changing a Setext heading converts it to `#` notation. One undo reverses the structural change. Automatic numbering and table of contents refresh can run later and have their own undo history.
+
+For notes imported from Number Headings, use `skip=^skipped` in the `number headings` property. Unrecognized options such as `skip ^skipped` pause heading and heading-based equation numbering for that note. Review the whole property before enabling automatic numbering.
+
+### 中文使用说明
+
+打开「我的标题」，在 Markdown 编辑器的命令面板搜索「整节」。侧栏大纲可以保持关闭。
+
+- **整节升级 / 整节降级**。光标放在标题行即可连同子标题一起调整，到下一个同级或更高层级标题为止。光标只在正文中时不会调整整节。原有 Tab 和 Shift+Tab 仍只调整选中的标题。
+- **多选区与光标跟随**。可以同时选中几处不相邻的标题，父子重叠时每个标题只改一次。调整后光标跟随原文字。整节操作越界时整批取消，成功后可一次撤销。后续自动编号与目录刷新单独撤销。
+- **插入标题**。保留原有的同级、下一级和上一级命令。多个光标分别按原文上方的标题判断级别，每段只转换首行。若想逐行转换整段文字，请使用「应用标题级别」。
+- **旧笔记配置**。跳过编号请使用 `skip=^skipped`。遇到无法识别的旧配置时，该笔记的标题编号和按章公式编号会暂停。
 
 ---
 
@@ -223,8 +242,7 @@ This plugin is built upon the brilliant work of the open-source community. We wa
 1. **[Kevin Albrecht (onlyafly)](https://www.kevinalbrecht.com)** - Creator of **[Number Headings](https://github.com/onlyafly/number-headings-obsidian)**
    - The core algorithm for heading numbering and the logic for traversing the document structure are derived from his excellent plugin.
 
-2. **[kasahala (k4a-l)](https://github.com/k4a-l)** - Creator of **[Heading Shifter](https://github.com/k4a-dev/obsidian-heading-shifter)**
-   - The "Heading Shifter" module is a direct integration of his powerful heading manipulation tools, including the apply, shift, and smart insert features.
+2. **[kasahala (k4a-l)](https://github.com/k4a-l)** created **[Heading Shifter](https://github.com/k4a-l/obsidian-heading-shifter)**. Note Assistant adapts its apply, shift and smart insert commands. The [releases through 1.15.0](https://github.com/k4a-l/obsidian-heading-shifter/releases/tag/1.15.0) informed the multi-selection, cursor tracking and section commands. See the [Heading Shifter MIT notice](licenses/Heading-Shifter-MIT.txt).
 
 3. **[Siulved54](https://github.com/perezamadorluisenrique-gif/inline-toc/tree/0.2.0)** - Author of Inline TOC. The parser, layout, navigation, Markdown conversion, commands, styles and tests are adapted from version 0.2.0.
 

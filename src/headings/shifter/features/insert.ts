@@ -1,163 +1,70 @@
 import { type Command, type Editor, Notice } from "obsidian";
 import type { MyHeadingsSettings } from "../../../settings";
-import { applyHeading, createListIndentChangesByListBehavior } from "./apply";
-import {
-    composeLineChanges,
-    dispatchHeadingChanges,
-    type HeadingChangeDispatcher,
-} from "../utils/editorChange";
-import { checkHeading, getPreviousHeading } from "../utils/markdown";
 import { t } from "../../../i18n/helpers";
 import { TABSIZE } from "../utils/constants";
+import { dispatchHeadingChanges, type HeadingChangeDispatcher } from "../utils/editorChange";
+import { headingContext } from "../utils/range";
+import { levelChanges } from "./apply";
 
 interface InsertDependencies {
     dispatch?: HeadingChangeDispatcher;
     getTabSize?: (editor: Editor) => number;
 }
 
-export class InsertHeadingAtCurrentLevel {
-    settings: MyHeadingsSettings;
-    private readonly dispatch: HeadingChangeDispatcher;
-    private readonly getTabSize: (editor: Editor) => number;
-    constructor(settings: MyHeadingsSettings, dependencies: InsertDependencies = {}) {
-        this.settings = settings;
-        this.dispatch = dependencies.dispatch ?? dispatchHeadingChanges;
-        this.getTabSize = dependencies.getTabSize ?? (() => TABSIZE);
-    }
+class InsertHeading {
+    constructor(
+        private readonly settings: MyHeadingsSettings,
+        private readonly relative: -1 | 0 | 1,
+        private readonly dependencies: InsertDependencies,
+    ) {}
 
-    editorCallback = (editor: Editor) => {
-        const cursorLine = editor.getCursor("from").line;
-        const lastHeadingLine = getPreviousHeading(editor, cursorLine);
-
-        // current heading level == most recently added heading
-        // 0 if no heading exists yet
-        const headingLevel =
-            lastHeadingLine !== undefined
-                ? checkHeading(editor.getLine(lastHeadingLine))
-                : 0;
-        const targetHeadingLevel = headingLevel;
-
-        const headingChanges = composeLineChanges(editor, [cursorLine], (chunk) =>
-            applyHeading(chunk, targetHeadingLevel, this.settings),
-        );
-
-        const indentChanges = createListIndentChangesByListBehavior(editor, {
-            parentIndentLevel: targetHeadingLevel - 1,
-            tabSize: this.getTabSize(editor),
-            listBehavior: this.settings.list.childrenBehavior,
-            parentLineNumber: cursorLine,
-        });
-
-        return this.dispatch(editor, [...headingChanges, ...indentChanges], cursorLine) === "applied";
-    };
-
-    createCommand = (): Command => {
-        return {
-            id: `heading-shifter-insert-heading-current`,
-            name: t('command.insertHeadingCurrent'),
-            icon: `headingShifter_heading`,
-            editorCallback: this.editorCallback,
-        };
-    };
-}
-
-export class InsertHeadingAtDeeperLevel {
-    settings: MyHeadingsSettings;
-    private readonly dispatch: HeadingChangeDispatcher;
-    private readonly getTabSize: (editor: Editor) => number;
-    constructor(settings: MyHeadingsSettings, dependencies: InsertDependencies = {}) {
-        this.settings = settings;
-        this.dispatch = dependencies.dispatch ?? dispatchHeadingChanges;
-        this.getTabSize = dependencies.getTabSize ?? (() => TABSIZE);
-    }
-
-    editorCallback = (editor: Editor) => {
-        const cursorLine = editor.getCursor("from").line;
-        const lastHeadingLine = getPreviousHeading(editor, cursorLine);
-
-        // current heading level == most recently added heading
-        // 0 if no heading exists yet
-        const headingLevel = lastHeadingLine !== undefined
-            ? checkHeading(editor.getLine(lastHeadingLine))
-            : 0;
-
-        if (headingLevel + 1 > 6) {
-            new Notice(t('notice.cannotIncreasePastH6'));
-            return true;
+    editorCallback = (editor: Editor): boolean => {
+        const doc = headingContext(editor);
+        const targets = new Map<number, number>();
+        // Use the original hierarchy for every cursor, even on adjacent lines.
+        let previous = 0, index = 0;
+        for (const line of [...doc.starts].sort((a, b) => a - b)) {
+            while (index < doc.headings.length && doc.headings[index].line < line) {
+                previous = doc.headings[index++].level;
+            }
+            const level = Math.max(1, previous + this.relative);
+            if (level > 6) {
+                new Notice(t("notice.cannotIncreasePastH6"));
+                return true;
+            }
+            targets.set(line, level);
         }
-
-        const targetHeadingLevel = headingLevel + 1;
-
-        const headingChanges = composeLineChanges(
-            editor,
-            [cursorLine],
-            (chunk: string) => applyHeading(chunk, targetHeadingLevel, this.settings),
-        );
-
-        const indentChanges = createListIndentChangesByListBehavior(editor, {
-            parentIndentLevel: targetHeadingLevel - 1,
-            tabSize: this.getTabSize(editor),
-            listBehavior: this.settings.list.childrenBehavior,
-            parentLineNumber: cursorLine,
-        });
-
-        return this.dispatch(editor, [...headingChanges, ...indentChanges], cursorLine) === "applied";
+        const { dispatch = dispatchHeadingChanges, getTabSize } = this.dependencies;
+        const changes = levelChanges(doc, targets, this.settings, getTabSize?.(editor) ?? TABSIZE);
+        return dispatch(editor, changes, doc.source) === "applied";
     };
 
     createCommand = (): Command => {
+        const kind = this.relative === 0 ? "current" : this.relative === 1 ? "deeper" : "higher";
         return {
-            id: `heading-shifter-insert-heading-deeper`,
-            name: t('command.insertHeadingDeeper'),
-            icon: `headingShifter_heading`,
+            id: "heading-shifter-insert-heading-" + kind,
+            name: t(this.relative === 0 ? "command.insertHeadingCurrent" :
+                this.relative === 1 ? "command.insertHeadingDeeper" : "command.insertHeadingHigher"),
+            icon: "heading",
             editorCallback: this.editorCallback,
         };
     };
 }
 
-export class InsertHeadingAtHigherLevel {
-    settings: MyHeadingsSettings;
-    private readonly dispatch: HeadingChangeDispatcher;
-    private readonly getTabSize: (editor: Editor) => number;
+export class InsertHeadingAtCurrentLevel extends InsertHeading {
     constructor(settings: MyHeadingsSettings, dependencies: InsertDependencies = {}) {
-        this.settings = settings;
-        this.dispatch = dependencies.dispatch ?? dispatchHeadingChanges;
-        this.getTabSize = dependencies.getTabSize ?? (() => TABSIZE);
+        super(settings, 0, dependencies);
     }
+}
 
-    editorCallback = (editor: Editor) => {
-        const cursorLine = editor.getCursor("from").line;
-        const lastHeadingLine = getPreviousHeading(editor, cursorLine);
+export class InsertHeadingAtDeeperLevel extends InsertHeading {
+    constructor(settings: MyHeadingsSettings, dependencies: InsertDependencies = {}) {
+        super(settings, 1, dependencies);
+    }
+}
 
-        // current heading level == most recently added heading
-        // 0 if no heading exists yet
-        const headingLevel = lastHeadingLine !== undefined
-            ? checkHeading(editor.getLine(lastHeadingLine))
-            : 0;
-
-        const targetHeadingLevel = headingLevel - 1;
-
-        const headingChanges = composeLineChanges(
-            editor,
-            [cursorLine],
-            (chunk: string) => applyHeading(chunk, targetHeadingLevel, this.settings),
-        );
-
-        const indentChanges = createListIndentChangesByListBehavior(editor, {
-            parentIndentLevel: targetHeadingLevel,
-            tabSize: this.getTabSize(editor),
-            listBehavior: this.settings.list.childrenBehavior,
-            parentLineNumber: cursorLine,
-        });
-
-        return this.dispatch(editor, [...headingChanges, ...indentChanges], cursorLine) === "applied";
-    };
-
-    createCommand = (): Command => {
-        return {
-            id: `heading-shifter-insert-heading-higher`,
-            name: t('command.insertHeadingHigher'),
-            icon: `headingShifter_heading`,
-            editorCallback: this.editorCallback,
-        };
-    };
+export class InsertHeadingAtHigherLevel extends InsertHeading {
+    constructor(settings: MyHeadingsSettings, dependencies: InsertDependencies = {}) {
+        super(settings, -1, dependencies);
+    }
 }

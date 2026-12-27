@@ -419,6 +419,8 @@ const zh = {
     'command.increaseHeadings': '增加标题级别',
     'command.increaseHeadingsForced': '增加标题级别（强制）',
     'command.decreaseHeadings': '减少标题级别',
+    'command.promoteSection': '整节升级（含子标题）',
+    'command.demoteSection': '整节降级（含子标题）',
     'command.applyHeading': '应用标题级别',
     'command.insertHeadingCurrent': '在当前级别插入标题',
     'command.insertHeadingDeeper': '在更深一级插入标题',

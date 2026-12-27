@@ -95,9 +95,12 @@ export function tocLineMask(lines: string[], ignored = maskLines(lines)): boolea
 
 /** Headings of a note, skipping front matter, code, maths and comments. */
 export function parseHeadings(text: string): Heading[] {
-  const lines = text.split('\n');
-  const mask = maskLines(lines);
-  const toc = tocLineMask(lines, mask);
+  return parseHeadingLines(text.split('\n')).filter((h) => h.raw !== '');
+}
+
+// Structural edits must include unfinished headings and use the same protected
+// lines as the outline. Only the rendered outline omits empty titles.
+export function parseHeadingLines(lines: string[], mask = maskLines(lines), toc = tocLineMask(lines, mask)): Heading[] {
   const out: Heading[] = [];
   let prev = ''; // paragraph line right above, for setext headings
   for (let i = 0; i < lines.length; i++) {
@@ -133,7 +136,7 @@ export function parseHeadings(text: string): Heading[] {
     }
     prev = line;
   }
-  return out.filter((h) => h.raw !== '');
+  return out;
 }
 
 /** Heading text as a reader sees it: no emphasis marks, link syntax, comments or footnotes. */

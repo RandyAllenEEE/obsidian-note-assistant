@@ -4,7 +4,7 @@ import { Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import type { EditorView } from "@codemirror/view";
 import type NoteAssistantPlugin from "../../main";
-import { IncreaseHeading, DecreaseHeading } from "./features/shift";
+import { IncreaseHeading, DecreaseHeading, ShiftSection } from "./features/shift";
 import { ApplyHeading } from "./features/apply";
 import {
     InsertHeadingAtCurrentLevel,
@@ -66,6 +66,9 @@ export class ShifterManager {
         this.plugin.addCommand(this.withGlobalGate(increaseHeading.createCommand()));
         this.plugin.addCommand(this.withGlobalGate(increaseHeadingForced.createCommand()));
         this.plugin.addCommand(this.withGlobalGate(decreaseHeading.createCommand()));
+        for (const direction of [-1, 1] as const) {
+            this.plugin.addCommand(this.withGlobalGate(new ShiftSection(settings, direction).createCommand()));
+        }
         this.plugin.addCommand(this.withGlobalGate(insertHeadingAtCurrentLabel.createCommand()));
         this.plugin.addCommand(this.withGlobalGate(insertHeadingAtDeeperLevel.createCommand()));
         this.plugin.addCommand(this.withGlobalGate(insertHeadingAtHigherLevel.createCommand()));
@@ -76,10 +79,7 @@ export class ShifterManager {
                     keymap.of([
                         {
                             key: "Tab",
-                            run: this.createKeyMapRunCallback({
-                                check: increaseHeading.check,
-                                run: increaseHeading.editorCallback,
-                            }),
+                            run: this.createKeyMapRunCallback(increaseHeading.editorCallback),
                         },
                     ]),
                 ),
@@ -90,10 +90,7 @@ export class ShifterManager {
                     keymap.of([
                         {
                             key: "s-Tab",
-                            run: this.createKeyMapRunCallback({
-                                check: decreaseHeading.check,
-                                run: decreaseHeading.editorCallback,
-                            }),
+                            run: this.createKeyMapRunCallback(decreaseHeading.editorCallback),
                         },
                     ]),
                 ),
@@ -124,26 +121,16 @@ export class ShifterManager {
         }
     }
 
-    private createKeyMapRunCallback(config: {
-        check?: (editor: Editor) => boolean;
-        run: (editor: Editor) => any; // StopPropagation logic maps to boolean
-    }) {
-        const check = config.check || (() => true);
-        const { run } = config;
-
+    private createKeyMapRunCallback(run: (editor: Editor) => boolean) {
         return (view: EditorView): boolean => {
-            if (!this.plugin.settings.myHeadings.enabled || !this.plugin.settings.myHeadings.overrideTab) return false;
+            if (view.composing || !this.plugin.settings.myHeadings.enabled || !this.plugin.settings.myHeadings.overrideTab) return false;
             const editor = this.getEditorFromState(view.state);
 
             if (!editor) {
                 return false;
             }
 
-            if (!check(editor)) {
-                return false;
-            }
-
-            // run returns true (stop prop) or false (continue)
+            // No matching headings leaves Tab to Obsidian's table and indent handlers.
             return run(editor);
         };
     }

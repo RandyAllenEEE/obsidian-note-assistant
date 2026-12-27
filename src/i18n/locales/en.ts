@@ -417,6 +417,8 @@ const en = {
     'command.increaseHeadings': 'Increase Headings',
     'command.increaseHeadingsForced': 'Increase Headings (forced)',
     'command.decreaseHeadings': 'Decrease Headings',
+    'command.promoteSection': 'Promote section including subheadings',
+    'command.demoteSection': 'Demote section including subheadings',
     'command.applyHeading': 'Apply Heading',
     'command.insertHeadingCurrent': 'Insert Heading at current level',
     'command.insertHeadingDeeper': 'Insert Heading at one level deeper',

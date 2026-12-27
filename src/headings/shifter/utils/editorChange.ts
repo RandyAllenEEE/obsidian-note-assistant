@@ -1,179 +1,117 @@
-import { TABSIZE } from "./constants";
 import { Notice, type Editor, type EditorChange, type EditorPosition } from "obsidian";
-import type { MyHeadingsSettings } from "../../../settings";
 import { t } from "../../../i18n/helpers";
-import { countIndentLevel, getListChildrenLines } from "./markdown";
-
-export type MinimumEditor = {
-    getLine: (number: number) => string;
-    lineCount: () => number;
-    setSelection: (anchor: EditorPosition, head?: EditorPosition) => void;
-    getCursor(string?: "from" | "to" | "head" | "anchor"): EditorPosition;
-};
-
-export const composeLineChanges = (
-    editor: MinimumEditor,
-    lineNumbers: number[],
-    changeCallback: (chunk: string, settings?: MyHeadingsSettings) => string,
-    settings?: MyHeadingsSettings,
-) => {
-    const editorChange: EditorChange[] = [];
-
-    for (const line of lineNumbers) {
-        if (!Number.isInteger(line) || line < 0 || line >= editor.lineCount()) {
-            editorChange.push({
-                text: "",
-                from: { line, ch: 0 },
-                to: { line, ch: 0 },
-            });
-            continue;
-        }
-        const current = editor.getLine(line);
-        const shifted = changeCallback(current, settings);
-
-        editorChange.push({
-            text: shifted,
-            from: { line: line, ch: 0 },
-            to: {
-                line: line,
-                ch: current.length,
-            },
-        });
-    }
-
-    return editorChange;
-};
+import { isEditorComposing } from "./tabSize";
 
 export type HeadingChangeDispatchStatus = "applied" | "unchanged" | "rejected";
+export type HeadingChangeDispatcher = typeof dispatchHeadingChanges;
 
-type TransactionEditor = Editor;
-
-export type HeadingChangeDispatcher = (
-    editor: TransactionEditor,
-    changes: EditorChange[],
-    cursorLine?: number,
-) => HeadingChangeDispatchStatus;
-
-interface PreparedChange {
-    change: EditorChange;
-    fromOffset: number;
-    toOffset: number;
+// Keep the body out of the replacement so native selection tracking can follow it.
+export function lineChange(line: number, before: string, after: string): EditorChange {
+    let start = 0;
+    while (start < before.length && before[start] === after[start]) start++;
+    let end = before.length;
+    let newEnd = after.length;
+    while (end > start && newEnd > start && before[end - 1] === after[newEnd - 1]) {
+        end--;
+        newEnd--;
+    }
+    return { from: { line, ch: start }, to: { line, ch: end }, text: after.slice(start, newEnd) };
 }
 
-function validPosition(position: EditorPosition, lines: string[]): boolean {
-    return Number.isInteger(position.line)
-        && Number.isInteger(position.ch)
-        && position.line >= 0
-        && position.line < lines.length
-        && position.ch >= 0
-        && position.ch <= lines[position.line].length;
+function compare(a: EditorPosition, b: EditorPosition) {
+    return a.line - b.line || a.ch - b.ch;
 }
 
-interface HeadingChangePreview {
-    source: string;
-    result: string;
-    changes: EditorChange[];
+function valid(p: EditorPosition, lines: string[]) {
+    return Number.isInteger(p.line) && Number.isInteger(p.ch) &&
+        p.line >= 0 && p.line < lines.length && p.ch >= 0 && p.ch <= lines[p.line].length;
 }
 
-function previewHeadingChanges(
-    editor: TransactionEditor,
-    changes: EditorChange[],
-): HeadingChangePreview | undefined {
-    const lineCount = editor.lineCount();
-    if (!Number.isInteger(lineCount) || lineCount < 1) {
-        return changes.length === 0 ? { source: "", result: "", changes: [] } : undefined;
-    }
-
-    const lines: string[] = [];
-    try {
-        for (let line = 0; line < lineCount; line++) lines.push(editor.getLine(line));
-    } catch {
-        return undefined;
-    }
-
-    const lineStarts: number[] = [];
-    let source = "";
-    for (let line = 0; line < lines.length; line++) {
-        if (line > 0) source += "\n";
-        lineStarts.push(source.length);
-        source += lines[line];
-    }
-
-    const positionToOffset = (position: EditorPosition): number =>
-        lineStarts[position.line] + position.ch;
-    const prepared: PreparedChange[] = [];
-    const seen = new Set<string>();
-
-    for (const change of changes) {
-        const to = change.to ?? change.from;
-        if (typeof change.text !== "string"
-            || !validPosition(change.from, lines)
-            || !validPosition(to, lines)) {
-            return undefined;
+function prepare(lines: string[], changes: EditorChange[]) {
+    const sorted = changes.map(c => ({ ...c, to: c.to ?? c.from })).sort((a, b) => compare(a.from, b.from));
+    const result: typeof sorted = [];
+    for (const change of sorted) {
+        const { from, to, text } = change;
+        if (!valid(from, lines) || !valid(to, lines) || compare(from, to) > 0 ||
+            typeof text !== "string" || /[\r\n]/.test(text)) return;
+        if (from.line === to.line && lines[from.line].slice(from.ch, to.ch) === text) continue;
+        const last = result[result.length - 1];
+        if (last) {
+            if (!compare(last.from, from) && !compare(last.to, to) && last.text === text) continue;
+            if (compare(last.to, from) > 0 || !compare(last.from, from) ||
+                (!compare(last.to, from) && (!compare(from, to) || !compare(last.from, last.to)))) return;
         }
-
-        const fromOffset = positionToOffset(change.from);
-        const toOffset = positionToOffset(to);
-        if (toOffset < fromOffset) return undefined;
-        if (source.slice(fromOffset, toOffset) === change.text) continue;
-
-        const key = `${fromOffset}\u0000${toOffset}\u0000${change.text}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        prepared.push({
-            change: { text: change.text, from: change.from, to },
-            fromOffset,
-            toOffset,
-        });
+        result.push(change);
     }
+    return result;
+}
 
-    prepared.sort((left, right) =>
-        left.fromOffset - right.fromOffset || left.toOffset - right.toOffset);
+// Editor.transaction normally tracks selections for us. At an insertion exactly
+// under an empty cursor, however, Obsidian keeps the cursor BEFORE the new prefix.
+// Map the endpoints in document order in that case, including reverse selections.
+function prefixSelections(editor: Editor, changes: NonNullable<ReturnType<typeof prepare>>) {
+    const ranges = editor.listSelections();
+    const insertions = new Set(changes.filter(c => !compare(c.from, c.to)).map(c => c.from.line + ":" + c.from.ch));
+    if (!ranges.some(({ anchor, head }) => !compare(anchor, head) && insertions.has(head.line + ":" + head.ch))) return;
 
-    for (let index = 1; index < prepared.length; index++) {
-        const previous = prepared[index - 1];
-        const current = prepared[index];
-        const previousIsInsertion = previous.fromOffset === previous.toOffset;
-        const currentIsInsertion = current.fromOffset === current.toOffset;
-        const overlaps = current.fromOffset < previous.toOffset
-            || current.fromOffset === previous.fromOffset
-            || (current.fromOffset === previous.toOffset && (previousIsInsertion || currentIsInsertion));
-        if (overlaps) return undefined;
+    const main = editor.getCursor("head");
+    const primary = ranges.findIndex(r => !compare(r.head, main));
+    if (primary > 0) ranges.unshift(...ranges.splice(primary, 1));
+    const selections = ranges.map(({ anchor, head }) => ({ from: { ...anchor }, to: { ...head } }));
+    const points = selections.flatMap(({ from, to }) => [
+        { pos: from, right: compare(from, to) <= 0 },
+        { pos: to, right: compare(to, from) <= 0 },
+    ]).sort((a, b) => compare(a.pos, b.pos) || Number(a.right) - Number(b.right));
+
+    // Edits never insert newlines. Only removal of Setext underlines joins lines.
+    let index = 0, lineDelta = 0, columnDelta = 0, lastLine = -1;
+    for (const { pos, right } of points) {
+        while (index < changes.length) {
+            const { from, to, text } = changes[index];
+            if (compare(to, pos) > 0 || (!right && !compare(from, pos))) break;
+            if (from.line !== lastLine) columnDelta = 0;
+            columnDelta += from.ch + text.length - to.ch;
+            lineDelta += from.line - to.line;
+            lastLine = to.line;
+            index++;
+        }
+        const current = changes[index];
+        if (current && compare(current.from, pos) < 0) {
+            pos.line = current.from.line;
+            pos.ch = current.from.ch + current.text.length;
+        }
+        if (pos.line === lastLine) pos.ch += columnDelta;
+        pos.line += lineDelta;
     }
-
-    let result = source;
-    for (let index = prepared.length - 1; index >= 0; index--) {
-        const item = prepared[index];
-        result = result.slice(0, item.fromOffset) + item.change.text + result.slice(item.toOffset);
-    }
-    return { source, result, changes: prepared.map(item => item.change) };
+    return selections;
 }
 
 export function dispatchHeadingChanges(
-    editor: TransactionEditor,
+    editor: Editor,
     changes: EditorChange[],
-    cursorLine?: number,
+    source = editor.getValue(),
 ): HeadingChangeDispatchStatus {
-    const preview = previewHeadingChanges(editor, changes);
-    if (!preview) {
+    const batch = prepare(source.split("\n"), changes);
+    if (!batch || editor.getValue() !== source || isEditorComposing(editor)) {
         new Notice(t("notice.headingEditCancelled"));
         return "rejected";
     }
-    if (preview.changes.length === 0) return "unchanged";
-
-    let selection;
-    if (cursorLine !== undefined) {
-        const resultLines = preview.result.split("\n");
-        if (!Number.isInteger(cursorLine) || cursorLine < 0 || cursorLine >= resultLines.length) {
-            new Notice(t("notice.headingEditCancelled"));
-            return "rejected";
-        }
-        const position = { line: cursorLine, ch: resultLines[cursorLine].length };
-        selection = { from: position, to: position };
-    }
-
+    if (!batch.length) return "unchanged";
     try {
-        editor.transaction({ changes: preview.changes, selection });
+        const selections = prefixSelections(editor, batch);
+        const scroll = editor.getScrollInfo?.();
+        editor.transaction({ changes: batch, selections });
+        // Obsidian scrolls to the main selection during layout, even if the user
+        // scrolled away from it. An immediate scrollTo is overwritten by layout.
+        if (scroll) {
+            const updated = editor.getValue();
+            const head = editor.getCursor("head");
+            activeWindow.requestAnimationFrame(() => {
+                if (editor.getValue() !== updated || compare(head, editor.getCursor("head"))) return;
+                const now = editor.getScrollInfo();
+                if (now.top !== scroll.top || now.left !== scroll.left) editor.scrollTo(scroll.left, scroll.top);
+            });
+        }
         return "applied";
     } catch (error) {
         console.error("Note Assistant rejected a heading edit transaction", error);
@@ -181,54 +119,3 @@ export function dispatchHeadingChanges(
         return "rejected";
     }
 }
-
-export const createListIndentChanges = (
-    editor: MinimumEditor,
-    {
-        parentLineNumber,
-        parentIndentLevel,
-        tabSize = TABSIZE,
-    }: { parentLineNumber: number; parentIndentLevel: number; tabSize?: number },
-): EditorChange[] => {
-    const parentLine = editor.getLine(parentLineNumber);
-    const prevParentIndentLevel = countIndentLevel(parentLine, tabSize);
-
-    const childrenNumbers = getListChildrenLines(editor, {
-        parentLineNumber,
-        tabSize,
-    });
-
-    const indentDelta = parentIndentLevel - prevParentIndentLevel; // How much to change indent by
-    const changes: EditorChange[] = [];
-
-    childrenNumbers.forEach((lineNumber) => {
-        const line = editor.getLine(lineNumber);
-        const newIndentLevel = Math.max(
-            countIndentLevel(line, tabSize) + indentDelta,
-            0,
-        );
-
-        const match = line.match(
-            /^(?<whitespace>\s*)(?<bullet>[-*]\s*|(?<numbered>\d+\.\s*))(?<heading>#+\s*)?(?<content>.*)$/,
-        );
-
-        const tabsMarkers = "\t".repeat(newIndentLevel);
-        const bulletMarkers = match?.groups?.bullet || "";
-        const numberedMarkers = match?.groups?.numbered || "";
-        const listMarker = bulletMarkers || numberedMarkers;
-        const headingMarkers = match?.groups?.heading
-            ? "#".repeat(Math.min(newIndentLevel + 1, 6)) + " "
-            : "";
-        const content = match?.groups?.content || "";
-
-        const newLine = `${tabsMarkers}${listMarker}${headingMarkers}${content}`;
-
-        changes.push({
-            text: newLine,
-            from: { line: lineNumber, ch: 0 },
-            to: { line: lineNumber, ch: line.length },
-        });
-    });
-
-    return changes;
-};

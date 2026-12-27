@@ -1,167 +1,92 @@
 import { type Command, type Editor, Notice } from "obsidian";
 import type { MyHeadingsSettings } from "../../../settings";
-import {
-    composeLineChanges,
-    dispatchHeadingChanges,
-    type HeadingChangeDispatcher,
-} from "../utils/editorChange";
-import { getHeadingLines, checkHeading } from "../utils/markdown";
-import { applyHeading } from "./apply";
 import { t } from "../../../i18n/helpers";
+import { buildTree } from "../../../toc/core/tree";
+import { dispatchHeadingChanges, type HeadingChangeDispatcher } from "../utils/editorChange";
+import { headingContext, type HeadingContext } from "../utils/range";
+import { levelChanges } from "./apply";
 
-// Helper for pure shift logic
-const shiftHeading = (
-    chunk: string,
-    dir: 1 | -1,
-    settings?: MyHeadingsSettings,
-): string => {
-    const heading = checkHeading(chunk);
-    return applyHeading(chunk, heading + dir, settings);
-};
+type Mode = "headings" | "forced" | "section";
 
-export const increaseHeading = (
-    chunk: string,
-    settings?: MyHeadingsSettings,
-) => {
-    return shiftHeading(chunk, 1, settings);
-};
-
-export const decreaseHeading = (
-    chunk: string,
-    settings?: MyHeadingsSettings,
-) => {
-    return shiftHeading(chunk, -1, settings);
-};
-
-export class IncreaseHeading {
-    settings: MyHeadingsSettings;
-    includesNoHeadingsLine: boolean;
-    private readonly dispatch: HeadingChangeDispatcher;
-    constructor(
-        settings: MyHeadingsSettings,
-        includesNoHeadingsLine: boolean,
-        dispatch: HeadingChangeDispatcher = dispatchHeadingChanges,
-    ) {
-        this.settings = settings;
-        this.includesNoHeadingsLine = includesNoHeadingsLine;
-        this.dispatch = dispatch;
-    }
-
-    editorCallback = (editor: Editor) => {
-        // Get the lines that contain heading
-        const { headingLines, maxHeading } = getHeadingLines(
-            editor,
-            editor.getCursor("from").line,
-            editor.getCursor("to").line,
-            {
-                includesNoHeadingsLine: this.includesNoHeadingsLine,
-            },
-        );
-
-        // Do not increase If it contains more than heading 6 .
-        if (maxHeading !== undefined && maxHeading >= 6) {
-            new Notice(t('notice.cannotIncreasePastH6'));
-            return true;
+function targetLevels(doc: HeadingContext, mode: Mode): Map<number, number> {
+    const levels = new Map<number, number>();
+    if (mode === "section") {
+        const tree = buildTree(doc.headings.map(h => ({ title: h.raw, level: h.level, line: h.line })));
+        // Each subtree is a contiguous interval. Walk their union once.
+        let end = 0;
+        for (const node of tree) {
+            const line = node.line!;
+            if (doc.selected.has(line)) end = Math.max(end, node.end);
+            if (node.index < end) levels.set(line, node.level);
         }
+    } else {
+        if (mode === "forced") for (const n of doc.selected) levels.set(n, 0);
+        for (const h of doc.headings) {
+            if (doc.selected.has(h.line)) levels.set(h.line, h.level);
+        }
+    }
+    return levels;
+}
 
-        const editorChange = composeLineChanges(
-            editor,
-            headingLines,
-            increaseHeading,
-            this.settings,
-        );
-        const cursorLine = editor.getCursor("from").line === editor.getCursor("to").line
-            ? editor.getCursor("from").line
-            : undefined;
-        const status = this.dispatch(editor, editorChange, cursorLine);
+class ShiftHeading {
+    constructor(
+        private readonly settings: MyHeadingsSettings,
+        private readonly direction: 1 | -1,
+        private readonly mode: Mode,
+        private readonly dispatch: HeadingChangeDispatcher,
+    ) {}
 
-        // Since SHIFT is for items that already have a HEADING, it does not do `execOutdent`.
-        return status === "applied";
+    editorCallback = (editor: Editor): boolean => {
+        const doc = headingContext(editor);
+        const targets = targetLevels(doc, this.mode);
+        // H0 is a supported single-heading operation, never a section level.
+        const minimum = Math.max(this.mode === "section" ? 1 : 0, this.settings.limitHeadingFrom);
+        for (const [line, level] of targets) {
+            const next = level + this.direction;
+            if (next > 6) {
+                new Notice(t("notice.cannotIncreasePastH6"));
+                return true;
+            }
+            if (this.direction < 0 && next < minimum) {
+                new Notice(t("notice.cannotDecreasePastLimit", { level: minimum }));
+                return true;
+            }
+            targets.set(line, next);
+        }
+        const changes = levelChanges(doc, targets, this.settings);
+        return this.dispatch(editor, changes, doc.source) === "applied";
     };
 
     createCommand = (): Command => {
+        const increase = this.direction === 1;
+        const section = this.mode === "section";
+        const forced = this.mode === "forced";
         return {
-            id: `heading-shifter-increase-heading${this.includesNoHeadingsLine ? "-forced" : ""}`,
-            name: this.includesNoHeadingsLine
-                ? t('command.increaseHeadingsForced')
-                : t('command.increaseHeadings'),
-            icon: "headingShifter_increaseIcon", // Should check if icon exists or use default
+            id: "heading-shifter-" + (increase ? "increase" : "decrease") + "-heading" +
+                (section ? "-with-subheadings" : forced ? "-forced" : ""),
+            name: t(section ? (increase ? "command.demoteSection" : "command.promoteSection") :
+                forced ? "command.increaseHeadingsForced" :
+                increase ? "command.increaseHeadings" : "command.decreaseHeadings"),
+            icon: section ? (increase ? "chevrons-down" : "chevrons-up") : (increase ? "arrow-down" : "arrow-up"),
             editorCallback: this.editorCallback,
         };
-    };
-
-    check = (editor: Editor): boolean => {
-        // Disable if there are no headings so as not to interfere with table or other operations.
-        const { maxHeading } = getHeadingLines(
-            editor,
-            editor.getCursor("from").line,
-            editor.getCursor("to").line,
-        );
-        if (maxHeading === undefined) return false;
-
-        return this.settings.overrideTab;
     };
 }
 
-export class DecreaseHeading {
-    settings: MyHeadingsSettings;
-    private readonly dispatch: HeadingChangeDispatcher;
-    constructor(
-        settings: MyHeadingsSettings,
-        dispatch: HeadingChangeDispatcher = dispatchHeadingChanges,
-    ) {
-        this.settings = settings;
-        this.dispatch = dispatch;
+export class IncreaseHeading extends ShiftHeading {
+    constructor(settings: MyHeadingsSettings, forced: boolean, dispatch = dispatchHeadingChanges) {
+        super(settings, 1, forced ? "forced" : "headings", dispatch);
     }
-    editorCallback = (editor: Editor) => {
-        // Get the lines that contain heading
-        const { headingLines, minHeading } = getHeadingLines(
-            editor,
-            editor.getCursor("from").line,
-            editor.getCursor("to").line,
-        );
+}
 
-        // Do not decrease If it contains less than specified in the configuration heading.
-        if (
-            minHeading !== undefined &&
-            minHeading <= Number(this.settings.limitHeadingFrom)
-        ) {
-            new Notice(t('notice.cannotDecreasePastLimit', {
-                level: Number(this.settings.limitHeadingFrom),
-            }));
-            return true;
-        }
+export class DecreaseHeading extends ShiftHeading {
+    constructor(settings: MyHeadingsSettings, dispatch = dispatchHeadingChanges) {
+        super(settings, -1, "headings", dispatch);
+    }
+}
 
-        const editorChange = composeLineChanges(
-            editor,
-            headingLines,
-            decreaseHeading,
-            this.settings,
-        );
-        const cursorLine = editor.getCursor("from").line === editor.getCursor("to").line
-            ? editor.getCursor("from").line
-            : undefined;
-        return this.dispatch(editor, editorChange, cursorLine) === "applied";
-    };
-
-    createCommand = () => {
-        return {
-            id: "heading-shifter-decrease-heading",
-            name: t('command.decreaseHeadings'),
-            icon: "headingShifter_decreaseIcon",
-            editorCallback: this.editorCallback,
-        };
-    };
-
-    check = (editor: Editor): boolean => {
-        // Disable if there are no headings so as not to interfere with table or other operations.
-        const { maxHeading } = getHeadingLines(
-            editor,
-            editor.getCursor("from").line,
-            editor.getCursor("to").line,
-        );
-        if (maxHeading === undefined) return false;
-
-        return this.settings.overrideTab;
-    };
+export class ShiftSection extends ShiftHeading {
+    constructor(settings: MyHeadingsSettings, direction: 1 | -1) {
+        super(settings, direction, "section", dispatchHeadingChanges);
+    }
 }

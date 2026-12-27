@@ -1,206 +1,118 @@
-/* eslint-disable no-mixed-spaces-and-tabs */
-import { TABSIZE } from "../utils/constants";
-import { RegExpExample } from "../utils/regExp";
-import type { EditorChange } from "obsidian";
+import type { Command, Editor, EditorChange } from "obsidian";
 import type { MyHeadingsSettings } from "../../../settings";
-import {
-    createListIndentChanges,
-    type MinimumEditor,
-} from "../utils/editorChange";
-import {
-    checkHeading,
-    countIndentLevel,
-    removeUsingRegexpStrings,
-} from "../utils/markdown";
-
-type ListBehavior = "outdent to zero" | "sync with headings" | "noting";
-
-/**Return heading applied string from chunk
- * @return heading applied string
- * @params chunk - String to which heading is to be applied
- * @params headingSize - The Heading Size to be applied
- */
-export const applyHeading = (
-    chunk: string,
-    headingSize: number,
-    settings?: Partial<MyHeadingsSettings>,
-): string => {
-    const extractRegExp = (
-        settingObj: any, // Relaxed type for settings object
-        regExpObj: Record<string, string>,
-    ): string[] => {
-        return Object.entries(settingObj ?? {}).flatMap(([k, v]) => {
-            if (Array.isArray(v)) {
-                return v as string[];
-            }
-            if (k in regExpObj && v === true) {
-                return [regExpObj[k as keyof typeof regExpObj] ?? []];
-            }
-            return [];
-        });
-    };
-
-    const bulletRegExp = /\s*(- \[.+\]|-|\*|[0-9]+)\s+/;
-    const headingRegExp = /#+\s+/;
-
-    const isBullet =
-        settings?.list?.childrenBehavior === "sync with headings" &&
-        bulletRegExp.test(chunk);
-
-    let removed = chunk;
-
-    // Remove any style only when it is not HEADING (because it may be daring to put it on when HEADING)
-    if (!checkHeading(chunk)) {
-        removed = settings?.styleToRemove
-            ? removeUsingRegexpStrings(chunk, {
-                beginning: extractRegExp(
-                    {
-                        ...settings.styleToRemove.beginning,
-                        ul: !isBullet && settings.styleToRemove.beginning.ul,
-                    },
-                    RegExpExample.beginning,
-                ),
-                surrounding: extractRegExp(
-                    settings.styleToRemove.surrounding,
-                    RegExpExample.surrounding,
-                ),
-            })
-            : chunk;
-    }
-
-    const leadingMarkersRegExp = isBullet
-        ? new RegExp(
-            `^(?:${bulletRegExp.source}${headingRegExp.source}|${bulletRegExp.source})`,
-        )
-        : new RegExp(`^${headingRegExp.source}`);
-
-    let capturedBullet = "-";
-    // Remove current leading markers
-    const principleText = removed.replace(leadingMarkersRegExp, (match, p1) => {
-        // Capture the bullet part if it exists
-        if (isBullet && p1) {
-            capturedBullet = p1; // p1 from regex group
-            // Regex used above: /\s*(- \[.+\]|-|\*|[0-9]+)\s+/
-            const m = match.match(bulletRegExp);
-            if (m && m[1]) capturedBullet = m[1];
-        }
-        return "";
-    });
-
-    // Make makers
-    const bulletMarkers = `${"\t".repeat(Math.max(headingSize - 1, 0))}${capturedBullet} `;
-    const headingMarkers =
-        "#".repeat(Math.max(headingSize, 0)) + (headingSize > 0 ? " " : "");
-
-    // Make marker to apply
-    const leadingMarkers = isBullet
-        ? `${bulletMarkers}${headingMarkers}`
-        : headingMarkers;
-
-    return leadingMarkers + principleText;
-};
-
-export const createListIndentChangesByListBehavior = (
-    editor: MinimumEditor,
-    {
-        listBehavior,
-        tabSize = TABSIZE,
-        parentIndentLevel,
-        parentLineNumber,
-    }: {
-        listBehavior: ListBehavior;
-        tabSize?: number;
-        parentIndentLevel: number;
-        parentLineNumber: number;
-    },
-): EditorChange[] => {
-    if (
-        listBehavior !== "outdent to zero" &&
-        listBehavior !== "sync with headings"
-    ) {
-        return [];
-    }
-
-    const parentIndentLevelByBehavior =
-        listBehavior === "sync with headings"
-            ? // follow parent
-            Math.max(0, parentIndentLevel)
-            : // Force the next line of parent to be 0
-            -countIndentLevel(
-                parentLineNumber + 1 < editor.lineCount()
-                    ? editor.getLine(parentLineNumber + 1)
-                    : "",
-                tabSize,
-            ) +
-            countIndentLevel(editor.getLine(parentLineNumber), tabSize);
-
-    const indentChanges = createListIndentChanges(editor, {
-        parentLineNumber,
-        parentIndentLevel: parentIndentLevelByBehavior,
-        tabSize,
-    });
-
-    return indentChanges;
-};
-
-// Operation Class
-import type { Command, Editor } from "obsidian";
-import { createRange } from "../utils/range";
-import {
-    composeLineChanges,
-    dispatchHeadingChanges,
-    type HeadingChangeDispatcher,
-} from "../utils/editorChange";
 import { t } from "../../../i18n/helpers";
+import { TABSIZE } from "../utils/constants";
+import { dispatchHeadingChanges, lineChange, type HeadingChangeDispatcher } from "../utils/editorChange";
+import { countIndentLevel, removeUsingRegexpStrings } from "../utils/markdown";
+import { headingContext, type HeadingContext } from "../utils/range";
+import { RegExpExample } from "../utils/regExp";
+
+const listItem = /^([ \t]*)((?:[-*+]|\d+[.)])[ \t]+(?:\[[^\]]\][ \t]+)?)(.*)$/;
+
+function patterns(options: Record<string, boolean | string[]>, examples: Record<string, string>) {
+    return Object.entries(options).flatMap(([key, value]) =>
+        Array.isArray(value) ? value : value && examples[key] ? [examples[key]] : []);
+}
+
+function applyLine(n: number, line: string, level: number, settings: MyHeadingsSettings): EditorChange[] {
+    const marker = "#".repeat(level);
+    const atx = /^( {0,3})#{1,6}([ \t]+|$)/.exec(line);
+    if (atx) return [lineChange(n, line, atx[1] + marker + (level ? atx[2] : "") + line.slice(atx[0].length))];
+
+    const prefix = level ? marker + " " : "";
+    const item = settings.list.childrenBehavior === "sync with headings" && listItem.exec(line);
+    if (item) {
+        const body = item[3].replace(/^#{1,6}(?:[ \t]+|$)/, "");
+        return [lineChange(n, line, "\t".repeat(Math.max(0, level - 1)) + item[2] + prefix + body)];
+    }
+    const { beginning, surrounding } = settings.styleToRemove;
+    const body = removeUsingRegexpStrings(line, {
+        beginning: patterns(beginning, RegExpExample.beginning),
+        surrounding: patterns(surrounding, RegExpExample.surrounding),
+    });
+    // When removing surrounding emphasis, keep the title itself out of both edits.
+    const start = line.indexOf(body);
+    const end = start + body.length;
+    if (body && start >= 0 && end < line.length) {
+        return [
+            lineChange(n, line.slice(0, start), prefix),
+            { from: { line: n, ch: end }, to: { line: n, ch: line.length }, text: "" },
+        ];
+    }
+    return [lineChange(n, line, prefix + body)];
+}
+
+// Work only on a contiguous list, and never let one selected parent edit another.
+function adjustChildren(
+    doc: HeadingContext, targets: Map<number, number>, parent: number, level: number,
+    settings: MyHeadingsSettings, tabSize: number, changes: EditorChange[],
+) {
+    const behavior = settings.list.childrenBehavior;
+    if (behavior !== "sync with headings" && behavior !== "outdent to zero") return;
+    const indent = countIndentLevel(doc.lines[parent], tabSize);
+    const first = countIndentLevel(doc.lines[parent + 1] ?? "", tabSize);
+    for (let n = parent + 1; n < doc.lines.length && !targets.has(n); n++) {
+        if (doc.blocked[n] || doc.toc[n] || doc.selected.has(n)) break;
+        const line = doc.lines[n];
+        const match = listItem.exec(line);
+        if (!match) break;
+        const depth = countIndentLevel(line, tabSize);
+        if (depth <= indent) break;
+        if (behavior === "outdent to zero") {
+            // Remove only leading whitespace. A literal #tag or ### must survive.
+            let removed = 0, columns = first * tabSize;
+            while (columns > 0 && removed < match[1].length) {
+                columns -= match[1][removed++] === "\t" ? tabSize : 1;
+            }
+            changes.push(lineChange(n, line, " ".repeat(Math.max(0, -columns)) + line.slice(removed)));
+        } else {
+            const next = depth - indent + Math.max(0, level - 1);
+            const body = match[3].replace(/^#{1,6}(?=[ \t]|$)/, "#".repeat(Math.min(6, next + 1)));
+            changes.push(lineChange(n, line, "\t".repeat(next) + match[2] + body));
+        }
+    }
+}
+
+export function levelChanges(
+    doc: HeadingContext, targets: Map<number, number>, settings: MyHeadingsSettings, tabSize?: number,
+): EditorChange[] {
+    const changes: EditorChange[] = [];
+    for (const [n, level] of targets) {
+        const line = doc.lines[n];
+        if (doc.setext.has(n)) {
+            if (level) changes.push({ from: { line: n, ch: 0 }, text: "#".repeat(level) + " " });
+            changes.push({
+                from: { line: n, ch: line.length }, to: { line: n + 1, ch: doc.lines[n + 1].length }, text: "",
+            });
+        } else {
+            changes.push(...applyLine(n, line, level, settings));
+        }
+        if (tabSize && !targets.has(n + 1)) adjustChildren(doc, targets, n, level, settings, tabSize, changes);
+    }
+    return changes;
+}
 
 export class ApplyHeading {
-    settings: MyHeadingsSettings;
-    headingSize: number;
-    private readonly dispatch: HeadingChangeDispatcher;
-    private readonly getTabSize: (editor: Editor) => number;
-
     constructor(
-        settings: MyHeadingsSettings,
-        headingSize: number,
-        dispatch: HeadingChangeDispatcher = dispatchHeadingChanges,
-        getTabSize: (editor: Editor) => number = () => TABSIZE,
-    ) {
-        this.settings = settings;
-        this.headingSize = headingSize;
-        this.dispatch = dispatch;
-        this.getTabSize = getTabSize;
-    }
+        private readonly settings: MyHeadingsSettings,
+        private readonly headingSize: number,
+        private readonly dispatch: HeadingChangeDispatcher = dispatchHeadingChanges,
+        private readonly getTabSize: (editor: Editor) => number = () => TABSIZE,
+    ) {}
 
     editorCallback = (editor: Editor): boolean => {
-        const lines = createRange(
-            editor.getCursor("from").line,
-            editor.getCursor("to").line - editor.getCursor("from").line + 1,
-        );
-
-        const lastHeaderLineNumber = lines[lines.length - 1] ?? 0;
-
-        const headingsChanges = composeLineChanges(editor, lines, (chunk) =>
-            applyHeading(chunk, this.headingSize, this.settings),
-        );
-
-        const indentChanges = createListIndentChangesByListBehavior(editor, {
-            parentIndentLevel: this.headingSize - 1,
-            tabSize: this.getTabSize(editor),
-            listBehavior: this.settings.list.childrenBehavior,
-            parentLineNumber: lastHeaderLineNumber,
-        });
-
-        const cursorLine = editor.getCursor("from").line === editor.getCursor("to").line
-            ? editor.getCursor("from").line
-            : undefined;
-        return this.dispatch(editor, [...headingsChanges, ...indentChanges], cursorLine) === "applied";
+        const doc = headingContext(editor);
+        const targets = new Map<number, number>();
+        for (const n of doc.selected) targets.set(n, this.headingSize);
+        const changes = levelChanges(doc, targets, this.settings, this.getTabSize(editor));
+        return this.dispatch(editor, changes, doc.source) === "applied";
     };
 
     createCommand = (): Command => {
         return {
             id: `heading-shifter-apply-heading-${this.headingSize}`,
             name: `${t('command.applyHeading')} ${this.headingSize}`,
-            icon: `headingShifter_heading${this.headingSize}`,
+            icon: this.headingSize ? `heading-${this.headingSize}` : "pilcrow",
             editorCallback: this.editorCallback,
         };
     };
