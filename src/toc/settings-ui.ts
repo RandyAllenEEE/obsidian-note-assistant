@@ -10,7 +10,7 @@ export function renderTocSettings(target: Fields, manager: TocManager, refresh: 
     '4': t('toc.option.level4'), '5': t('toc.option.level5'), '6': t('toc.option.level6') };
   const range = (min: number, max: number) => Object.fromEntries(
     Object.entries(levels).filter(([key]) => Number(key) >= min && Number(key) <= max));
-  const general = fieldsFor(target, settings);
+  const general = fieldsFor(target.section('toc.heading.general'), settings);
   general.field({
     name: 'toc.setting.title.name', desc: 'toc.setting.title.desc', path: 'myToc.title',
     control: { type: 'text' }, onChanged: changed
@@ -79,7 +79,7 @@ export function renderTocSettings(target: Fields, manager: TocManager, refresh: 
     control: { type: 'dropdown', options: { live: t('toc.choice.liveBlock'), markdown: t('toc.choice.markdown') } }, onChanged: changed
   });
   if (manager.blockedLanguages.length) {
-    target.custom('toc.heading.compat', undefined, setting => {
+    target.section('toc.heading.compat', false).custom('toc.heading.compat', undefined, setting => {
       setting.setDesc(t('toc.compat.blocked', { languages: manager.blockedLanguages.join(', ') }));
     });
   }

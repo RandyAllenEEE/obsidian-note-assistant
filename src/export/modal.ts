@@ -1,9 +1,12 @@
-import { ConfirmationModal, Modal, Notice, Setting, type App } from 'obsidian';
+import { Modal, Notice, Setting, type App } from 'obsidian';
 import * as path from 'path';
 import { t } from '../i18n/helpers';
 import { switchPreset, type Draft, type ExportSettings } from './config';
 import type { Issue } from './executor';
 import { handleChange } from '../utils/settings/lifecycle';
+
+import { confirmAction } from '../utils/confirm';
+export { confirmAction };
 
 interface Desktop {
     remote?: {
@@ -48,31 +51,6 @@ export function pathField(row: Setting, value: string, folder: boolean, change: 
         }));
     });
     return field;
-}
-
-export function confirmAction(app: App, title: string, description: string, action: string,
-    files: string[] = [], signal?: AbortSignal): Promise<boolean> {
-    if (signal?.aborted) return Promise.resolve(false);
-    return new Promise(resolve => {
-        let accepted = false;
-        const modal = new ConfirmationModal(app).setTitle(title);
-        const content = modal.contentEl.ownerDocument.createDocumentFragment();
-        if (description) content.createEl('p', { text: description, cls: 'mod-warning na-export-warning' });
-        if (files.length) {
-            const list = content.createEl('ul', { cls: 'na-export-paths' });
-            for (const file of files) list.createEl('li', { text: file });
-        }
-        const close = () => modal.close();
-        modal.setContent(content)
-            .addButton(b => b.setButtonText(t('common.cancel')).setCancel().setInitialFocus())
-            .addButton(b => b.setButtonText(action).setDestructive().onClick(() => { accepted = true; }))
-            .setCloseCallback(() => {
-                signal?.removeEventListener('abort', close);
-                resolve(accepted && !signal?.aborted);
-            });
-        signal?.addEventListener('abort', close, { once: true });
-        modal.open();
-    });
 }
 
 export function confirmFiles(app: App, files: string[], source: string, signal: AbortSignal) {

@@ -81,9 +81,9 @@ export class SettingsTree {
         this.bindings.set(key, binding);
     }
 
-    page(key: string, parent = this.items): Item[] {
+    page(key: string, parent = this.items, displayValue?: () => string): Item[] {
         const items: Item[] = [];
-        parent.push({ type: 'page', name: this.local(key), items });
+        parent.push({ type: 'page', name: this.local(key), items, displayValue });
         return items;
     }
 

@@ -46,7 +46,7 @@ function note(initial: string, conflicts: string[] = []) {
 
 afterEach(()=>{ vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-test('the original seven commands insert, convert, refresh, and respect the module switch', () => {
+test('the original seven commands respect the inline switch even when the sidebar is enabled', () => {
   const h=note('\n# 1 A\n## 1.1 B\n# 2 C');
   expect(h.commands.size).toBe(7);
   h.run('insert-live-toc');
@@ -57,7 +57,8 @@ test('the original seven commands insert, convert, refresh, and respect the modu
   expect(h.editor.transaction).toHaveBeenCalledTimes(2);
   h.run('toggle-toc-mode');
   expect(h.editor.getValue()).toMatch(/^```toc/);
-  h.plugin.settings.myToc.enabled=false;
+  h.plugin.settings.outline.enabled=true;
+  h.plugin.settings.myToc.inline=false;
   for(const id of h.commands.keys()) expect(h.run(id,0,true)).toBe(false);
   h.run('insert-markdown-toc');
   expect(h.editor.transaction).toHaveBeenCalledTimes(3);

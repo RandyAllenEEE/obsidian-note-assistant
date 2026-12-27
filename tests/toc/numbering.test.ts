@@ -34,10 +34,11 @@ test('inherit real numbers once and retain original targets when an independent 
 
 test('normalizing old data turns on TOC with the preview defaults and leaves existing numbering alone', () => {
   const initial = normalizeSettings({ dataVersion: 2, myHeadings: { enabled: false } });
-  expect(initial.myToc).toMatchObject({enabled:true,max:3,linkFormat:'markdown',style:'list',math:true});
+  expect(initial.myToc).toMatchObject({inline:true,max:3,linkFormat:'markdown',style:'list',math:true});
+  expect(initial.outline.enabled).toBe(false);
   expect(initial.myHeadings.enabled).toBe(false);
   const saved = normalizeSettings({myToc:{min:4,max:2,math:false,style:'bad',enabled:false}});
-  expect(saved.myToc).toMatchObject({min:4,max:4,math:false,style:'list',enabled:false});
+  expect(saved.myToc).toMatchObject({min:4,max:4,math:false,style:'list',inline:false});
 });
 
 test('one transaction uses the post-numbering heading targets even for a TOC after a changed title', () => {

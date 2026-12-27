@@ -14,7 +14,10 @@ import { FormulasManager } from './formulas/manager';
 import { renderFormulasSettings } from './formulas/settings-ui';
 import { AutoNumberingController } from './auto-numbering';
 import { TocManager } from './toc/manager';
-import { renderTocSettings } from './toc/settings-ui';
+import { renderContents, renderReadingSettings } from './toc/outline/settings-ui';
+import { PositionManager } from './position/manager';
+import { movePaths } from './position/state';
+import { OutlineManager } from './toc/outline/manager';
 
 
 export default class NoteAssistantPlugin extends Plugin {
@@ -24,6 +27,8 @@ export default class NoteAssistantPlugin extends Plugin {
     formulasManager: FormulasManager;
     autoNumberingController: AutoNumberingController;
     tocManager: TocManager;
+    position: PositionManager;
+    outline: OutlineManager;
     exportManager?: ExportManager;
 
     async onload() {
@@ -49,15 +54,21 @@ export default class NoteAssistantPlugin extends Plugin {
         await this.headingsManager.onload();
         await this.formulasManager.onload();
         this.autoNumberingController.onload();
+        this.position = new PositionManager(this);
+        this.outline = new OutlineManager(this);
         this.tocManager.onload();
+        await this.position.start();
+        this.outline.start();
 
         this.registerEvent(
             this.app.vault.on('rename', async (file, oldPath) => {
+                this.position.move(oldPath, file.path);
                 await this.moveOwnership(oldPath, file.path).catch(reportApplyError);
             })
         );
         this.registerEvent(
             this.app.vault.on('delete', async (file) => {
+                this.position.move(file.path);
                 await this.removeOwnership(file.path).catch(reportApplyError);
             })
         );
@@ -95,6 +106,8 @@ export default class NoteAssistantPlugin extends Plugin {
     }
 
     onunload() {
+        this.position?.stop();
+        this.outline?.stop();
         this.exportManager?.onunload();
         void this.settingsWriter.stop().catch(reportApplyError);
         console.log('Unloading Note Assistant...');
@@ -135,13 +148,7 @@ export default class NoteAssistantPlugin extends Plugin {
     private async moveOwnership(oldPath: string, newPath: string): Promise<void> {
         let changed = false;
         for (const module of ['headings', 'formulas'] as NumberingModule[]) {
-            for (const path of Object.keys(this.settings.ownership[module])) {
-                if (path !== oldPath && !path.startsWith(`${oldPath}/`)) continue;
-                const destination = `${newPath}${path.slice(oldPath.length)}`;
-                this.settings.ownership[module][destination] = this.settings.ownership[module][path];
-                delete this.settings.ownership[module][path];
-                changed = true;
-            }
+            if (movePaths(this.settings.ownership[module], oldPath, newPath)) changed = true;
         }
         if (changed) await this.saveSettings();
     }
@@ -149,11 +156,7 @@ export default class NoteAssistantPlugin extends Plugin {
     private async removeOwnership(path: string): Promise<void> {
         let changed = false;
         for (const module of ['headings', 'formulas'] as NumberingModule[]) {
-            for (const ownedPath of Object.keys(this.settings.ownership[module])) {
-                if (ownedPath !== path && !ownedPath.startsWith(`${path}/`)) continue;
-                delete this.settings.ownership[module][ownedPath];
-                changed = true;
-            }
+            if (movePaths(this.settings.ownership[module], path)) changed = true;
         }
         if (changed) await this.saveSettings();
     }
@@ -185,6 +188,8 @@ class NoteAssistantSettingsTab extends SearchableTab {
             validate: value => Number.isSafeInteger(value) && value >= 100 && value <= 60000,
             validationMessage: t('settings.refreshRange')
         });
+
+        renderReadingSettings(general, this.plugin, () => this.refreshSettings());
 
         // MyHeadings Section
         this.addPluginSection(
@@ -224,19 +229,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
             }
         );
 
-        this.addPluginSection(
-            containerEl,
-            'module.toc',
-            () => this.plugin.settings.myToc.enabled,
-            async enabled => {
-                this.plugin.settings.myToc.enabled = enabled;
-                await this.plugin.saveSettings();
-                if (this.plugin.settingsWriter.isClosed() || this.plugin.settings.myToc.enabled !== enabled) return;
-                this.plugin.tocManager.settingsChanged();
-            },
-            el => renderTocSettings(el, this.plugin.tocManager, () =>
-                this.refreshSettings())
-        );
+        renderContents(containerEl, this.plugin, () => this.refreshSettings());
 
         const exporter = this.plugin.exportManager;
         if (exporter) this.addPluginSection(
@@ -261,8 +254,7 @@ class NoteAssistantSettingsTab extends SearchableTab {
         const aliases: Record<string, string[]> = {
             'module.export': ['Pandoc', 'PDF', 'Word', 'Export'],
             'module.headings': [t('headings.autoNumber'), t('shifter.title'), 'heading numbering'],
-            'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation'],
-            'module.toc': ['TOC', 'Inline TOC', 'table of contents', t('toc.command.insert')]
+            'module.formulas': [t('formulas.autoNumber'), t('formulas.mode'), 'formula numbering', 'equation']
         };
         section.field(
             key,

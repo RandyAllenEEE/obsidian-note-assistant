@@ -1,3 +1,4 @@
+import { refreshEditor } from '../utils/editor-reconcile';
 // Adapted from Inline TOC 0.2.0. See licenses/Inline-TOC-MIT.txt.
 import { EditorView } from '@codemirror/view';
 import type { Text } from '@codemirror/state';
@@ -17,6 +18,7 @@ export class TocManager {
   constructor(readonly plugin: NoteAssistantPlugin) {}
   get app() { return this.plugin.app; }
   get settings() { return this.plugin.settings.myToc; }
+  get inlineEnabled() { return this.settings.inline; }
   counter = 0;
   collapsed = new Map<string, boolean>();
   folded = new Map<string, boolean>();
@@ -34,8 +36,8 @@ export class TocManager {
     return LANGUAGES.find(lang => !this.blockedLanguages.includes(lang));
   }
 
-  private get auto() {
-    return this.settings.enabled && this.settings.autoRefresh &&
+  get auto() {
+    return this.inlineEnabled && this.settings.autoRefresh &&
       !this.blockedLanguages.some(lang => lang !== 'na-toc');
   }
 
@@ -50,7 +52,7 @@ export class TocManager {
     registerTocCommands(this);
     p.registerHoverLinkSource('note-assistant-toc', { display: t('module.toc'), defaultMod: true });
     p.registerEvent(this.app.metadataCache.on('changed', (file, text) => {
-      if (this.settings.enabled) this.blocks.get(file.path)?.forEach(b => b.render(false, text));
+      if (this.inlineEnabled) this.blocks.get(file.path)?.forEach(b => b.render(false, text));
     }));
     p.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
       for (const [path, blocks] of [...this.blocks]) {
@@ -62,7 +64,12 @@ export class TocManager {
       }
     }));
     p.registerEditorExtension(EditorView.updateListener.of(u => {
-      if (!this.settings.enabled) return;
+      if (u.selectionSet || u.docChanged || u.viewportChanged) {
+        const editor = u.state.field(editorInfoField, false)?.editor;
+        if (editor) p.position?.onEdit(editor, u.selectionSet, u.docChanged);
+        if (u.docChanged && editor) p.outline?.edited(editor);
+      }
+      if (!this.inlineEnabled) return;
       if (u.docChanged) {
         const info = u.state.field(editorInfoField, false);
         const editor = info?.editor;
@@ -99,12 +106,11 @@ export class TocManager {
         const { changes } = refreshChanges(source, this.renderCtx(file), before?.file === file ? before.doc.toString() : undefined);
         if (!changes.length || editor.getValue() !== source) return;
         this.applying = true;
-        try { editor.transaction({ changes }); }
+        try { refreshEditor(editor,source,changes); }
         finally { this.applying = false; }
       }, 2000);
       this.pending.set(editor, timer);
     }));
-    p.registerDomEvent(document, 'scroll', () => this.queueActive(), { capture: true, passive: true });
     p.registerEvent(this.app.workspace.on('active-leaf-change', () => this.queueActive()));
     p.registerEvent(this.app.workspace.on('layout-change', () => this.queueActive()));
     p.register(() => {
@@ -129,8 +135,8 @@ export class TocManager {
   }
 
   settingsChanged() {
-    if (!this.settings.enabled || !this.settings.autoRefresh) this.clearPending();
-    if (this.settings.enabled && !this.registered) {
+    if (!this.inlineEnabled || !this.settings.autoRefresh) this.clearPending();
+    if (this.inlineEnabled && !this.registered) {
       this.registered = true;
       for (const lang of LANGUAGES) {
         try {
@@ -182,15 +188,10 @@ export class TocManager {
 
   /** Goes to the heading by line, so repeated heading names land on the right one. */
   async goTo(block: TocBlock, item: TocItem, newTab: boolean) {
-    if (!this.settings.enabled) return;
+    if (!this.inlineEnabled) return;
     const view = this.viewOf(block.containerEl);
     if (!newTab && view && view.file?.path === block.path) {
-      if (view.getMode() === 'preview') view.previewMode.applyScroll(item.line);
-      else {
-        const pos = { line: item.line, ch: 0 };
-        view.editor.setCursor(pos);
-        view.editor.scrollIntoView({ from: pos, to: pos }, true);
-      }
+      this.jump(view,item.line,true);
       return;
     }
     const file = this.fileAt(block.path);
@@ -199,10 +200,22 @@ export class TocManager {
     await leaf.openFile(file, { eState: { line: item.line } });
   }
 
+  jump(view: MarkdownView, line: number, focus: boolean) {
+    if (view.getMode() === 'preview') {
+      this.plugin.position?.previewJump(view,line);
+      view.previewMode.applyScroll(line);
+    } else {
+      const pos = {line,ch:0};
+      view.editor.setCursor(pos);
+      view.editor.scrollIntoView({from:pos,to:pos},true);
+      if (focus) view.editor.focus();
+    }
+  }
+
   // ---- current-section highlight ---------------------------------------
 
   queueActive() {
-    if (!this.settings.enabled || !this.blocks.size || this.frame !== undefined) return;
+    if (!this.inlineEnabled || !this.blocks.size || this.frame !== undefined) return;
     this.frame = window.requestAnimationFrame(() => {
       this.frame = undefined;
       this.refreshActive();

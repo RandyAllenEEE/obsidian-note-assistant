@@ -2,6 +2,7 @@ export function parseFrontMatterEntry(frontmatter: Record<string, unknown>, key:
     return frontmatter[key];
 }
 
+export class WorkspaceLeaf { async setViewState() {} }
 export class MarkdownView {}
 export class MarkdownRenderChild {}
 export class TFile {}

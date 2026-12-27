@@ -25,7 +25,7 @@ export interface TocOptions {
 }
 
 export interface Settings {
-  enabled: boolean;
+  inline: boolean;
   math: boolean;
   title: string;
   min: number;
@@ -60,7 +60,7 @@ export const BUILTIN: TocOptions = {
 };
 
 export const DEFAULT_TOC_SETTINGS: Settings = {
-  enabled: true,
+  inline: true,
   math: true,
   title: BUILTIN.title,
   min: BUILTIN.min,

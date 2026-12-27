@@ -1,3 +1,4 @@
+import { refreshEditor } from '../utils/editor-reconcile';
 // Adapted from Inline TOC 0.2.0. See licenses/Inline-TOC-MIT.txt.
 import { MarkdownView, Notice, type Command, type Editor } from 'obsidian';
 import { t } from '../i18n/helpers';
@@ -9,13 +10,13 @@ export function registerTocCommands(toc: TocManager) {
   function add(command: Command) {
     const { editorCallback, editorCheckCallback, checkCallback, ...meta } = command;
     if (checkCallback) {
-      toc.plugin.addCommand({ ...meta, checkCallback: checking => toc.settings.enabled && checkCallback(checking) });
+      toc.plugin.addCommand({ ...meta, checkCallback: checking => toc.inlineEnabled && checkCallback(checking) });
       return;
     }
     toc.plugin.addCommand({
       ...meta,
       editorCheckCallback: (checking, editor, info) => {
-        if (!toc.settings.enabled) return false;
+        if (!toc.inlineEnabled) return false;
         if (editorCheckCallback) return editorCheckCallback(checking, editor, info);
         if (!checking) editorCallback?.(editor, info);
         return true;
@@ -41,7 +42,7 @@ export function registerTocCommands(toc: TocManager) {
       new Notice(t('toc.notice.upToDate', { extra }));
       return false;
     }
-    editor.transaction({ changes: r.changes });
+    if (!refreshEditor(editor,text,r.changes)) return false;
     new Notice(r.changes.length === 1 ? t('toc.notice.refreshedOne', { extra }) : t('toc.notice.refreshedMany', { count: r.changes.length, extra }));
     return true;
   }

@@ -6,6 +6,26 @@ A comprehensive toolkit for structural document management in Obsidian, designed
 
 On desktop, Note Assistant can also export the saved Markdown note through Pandoc or a trusted custom command. Mobile keeps the heading, formula and table of contents tools and preserves desktop export preferences.
 
+## Sidebar outline and reading position
+
+Open **Settings → Note Assistant → My Table of Contents** to see whether **Inline table of contents** and **Sidebar outline** are enabled. Each page has its own switch. If the former master switch was off, both features stay off after the update. Your other preferences are preserved.
+
+Under **Sidebar outline**, turn on **Enable sidebar outline** to open it for the first time. Use **Open sidebar outline** to show it again. **Appearance** contains the typography, indent guides and heading colors. **Canvas** controls which nodes appear and how their titles are displayed. The sidebar uses the full heading hierarchy, even when inline blocks stop at H3. To set an individual note's initial expansion, add `qo-default-level: 2` in frontmatter. The supported range is 0–5.
+
+Click a stop on the level slider or drag to preview the outline at each level. The leftmost stop shows top-level headings only. The rightmost stop expands through H5, revealing H6. Use **Collapse all** or **Expand all** beside the slider to toggle the whole outline, including deeper PDF bookmarks. Reset clears the search and restores the note's default level.
+
+Search supports literal text and optional regular expressions. While searching, the slider and fold controls affect only the results. Clearing the search restores your previous folds and outline scroll position. Use Up and Down to choose a result and Enter to focus it in the outline. In the outline, arrow keys or H/J/K/L move between headings and expand or collapse branches. Space previews the destination. Enter jumps and returns focus to the note. Escape clears a search or leaves the outline. Use / to search, gg and Shift+G for the first and last rows, and zz to center the selection.
+
+Click **Locate current heading** just to the left of the search box to reveal the heading at the center of the Markdown view or the current PDF bookmark. This clears the search and opens the heading and its parents. Other branches, the document position and the editor selection stay unchanged. The same action is available in the outline menu, a heading's context menu and the command palette.
+
+Right-click to copy, rename, change heading levels or delete a section. Renaming updates matching links in other Markdown files separately. Undo in the current editor affects that note alone. Enable section dragging explicitly to move a section before, inside or after another section. Dragging into a descendant and moves outside H1–H6 are rejected.
+
+The sidebar can also navigate PDF bookmarks, Canvas, Bases and Kanban. Canvas links display their URLs by default. Enabling title requests contacts the linked websites. Selecting a text or Markdown card shows the headings inside it. Optional Canvas keys include H/J/K/L for direction, I to edit, ZZ to zoom, ZA to fit and Escape to deselect.
+
+**Remember reading position** is a global setting and starts off. Cursor and primary selection, fractional scroll position and expanded headings are stored independently in `markdown-states.json` next to `data.json`. Turning memory off retains the file. Opening a specific heading, block, search result or line takes priority over the saved location. Already open views are left alone when the plugin starts late. Disable other reading-position plugins before enabling this feature.
+
+The outline uses Obsidian controls and a DOM tree. PDF, Canvas, Bases and Kanban adapters rely on host or third-party view internals. Markdown edits use CodeMirror's mapped scroll snapshot when available. See [Quiet Outline attribution](licenses/Quiet-Outline-MIT.txt).
+
 ## Export a note
 
 1. Install Pandoc on the desktop computer. The bundled Markdown filters require Pandoc 3.1.7 or newer. In **Settings → Note Assistant → My Export**, leave the executable blank for automatic detection or select the full path. **Check version** runs only the version probe.
@@ -38,6 +58,10 @@ Use expressions such as `${metadata.title ?? currentFileName}` and `${options.te
 
 Run `npm run check` for type checking, Vitest and the production build. Set `PANDOC_TEST` to the absolute executable path to include real conversions. Set `PDF_TEST_ENGINE` to an installed engine name to include PDF. The mobile test starts a bundled plugin with stubbed mobile APIs and checks that desktop dependencies are never requested.
 
+## What's New in v2.1.3
+
+Use the [sidebar outline](#sidebar-outline-and-reading-position) to find the current heading, search and rearrange sections. The sidebar and inline tables of contents have separate switches. To reopen notes where you left off, enable **Remember reading position** in the general settings. Both new features start off.
+
 ## What's New in v2.1.2
 
 Export saved Markdown on desktop with Pandoc or a custom command. Manage presets and environment variables with the **+** and delete controls in **My Export**. The confirmation dialog lists all existing targets and focuses **Cancel** by default. If a custom template is missing, the export dialog focuses its path so you can correct it.
@@ -50,7 +74,7 @@ Edit each heading level in its own dialog. Save to apply the new numbering style
 
 Note Assistant now includes [Inline TOC](https://github.com/perezamadorluisenrique-gif/inline-toc/tree/0.2.0). Insert a live outline, generate Markdown for export or add a list of the subsections in one chapter. Existing heading and equation settings are preserved.
 
-Search for **My Table of Contents** in **Settings → Note Assistant**. The module works independently of both numbering switches. Disable the standalone Inline TOC plugin before reloading to avoid two plugins handling the same fences. If another renderer already owns a standard TOC fence, Note Assistant uses `na-toc` for new blocks when available and suspends automatic Markdown refresh.
+Open **Settings → Note Assistant → My Table of Contents → Inline table of contents**. The module works independently of both numbering switches. Disable the standalone Inline TOC plugin before reloading to avoid two plugins handling the same fences. If another renderer already owns a standard TOC fence, Note Assistant uses `na-toc` for new blocks when available and suspends automatic Markdown refresh.
 
 ## Per-note frontmatter
 

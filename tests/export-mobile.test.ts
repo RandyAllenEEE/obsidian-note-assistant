@@ -26,6 +26,7 @@ it('starts the bundled mobile plugin without desktop globals and preserves deskt
             registerEditorExtension() {}
             registerHoverLinkSource() {}
             registerMarkdownCodeBlockProcessor() {}
+            registerView() {}
             registerDomEvent() {}
             register() {}
             addCommand(c: { id: string }) { commands.push(c.id); }
@@ -33,7 +34,7 @@ it('starts the bundled mobile plugin without desktop globals and preserves deskt
             tab: any;
         },
         getLanguage: () => 'en',
-        PluginSettingTab: class {}, Modal: class {}, MarkdownRenderChild: class {},
+        Component: class {}, ItemView: class {}, PluginSettingTab: class {}, Modal: class {}, MarkdownRenderChild: class {},
         Platform: { isDesktopApp: false, isMobileApp: true }
     };
     const desktop: string[] = [];
@@ -52,7 +53,7 @@ it('starts the bundled mobile plugin without desktop globals and preserves deskt
     });
     const plugin = new module.exports.default();
     await plugin.onload();
-    expect(commands).toEqual(expect.arrayContaining(['configure-headings', 'configure-formulas']));
+    expect(commands).toEqual(expect.arrayContaining(['configure-headings', 'configure-formulas', 'open-outline', 'prev-heading', 'next-heading']));
     expect(commands).not.toContain('export');
     expect(commands).not.toContain('quick-export');
     expect(plugin.tab.getSettingDefinitions().filter((item: any) => item.type === 'page')).toHaveLength(3);

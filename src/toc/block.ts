@@ -65,7 +65,7 @@ export class TocBlock extends MarkdownRenderChild implements HoverParent {
   }
 
   syncPosition() {
-    if (!this.isSection || !this.plugin.settings.enabled) return;
+    if (!this.isSection || !this.plugin.inlineEnabled) return;
     const line = this.blockLine();
     if (line !== undefined && line !== this.sectionLine) this.render();
   }
@@ -86,7 +86,7 @@ export class TocBlock extends MarkdownRenderChild implements HoverParent {
   render(force = false, indexedText?: string) {
     const nav = this.nav;
     const s = this.plugin.settings;
-    if (!s.enabled) {
+    if (!this.plugin.inlineEnabled) {
       this.paint('disabled', () => nav.createEl('pre', { text: this.source || t('settings.moduleDisabled') }), true);
       return;
     }

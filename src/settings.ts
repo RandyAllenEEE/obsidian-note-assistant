@@ -1,3 +1,4 @@
+import { readingDefaults, outlineDefaults, readOptions, type ReadingOptions, type OutlineOptions } from './toc/outline/options';
 import { DEFAULT_TOC_SETTINGS, type Settings as TocSettings } from './toc/options';
 import { normalizeExport, type ExportSettings } from './export/config';
 import { t } from './i18n/helpers';
@@ -24,6 +25,8 @@ export interface NoteAssistantSettings {
     myHeadings: MyHeadingsSettings;
     myFormulas: MyFormulasSettings;
     myToc: TocSettings;
+    outline: OutlineOptions;
+    position: ReadingOptions;
     refreshInterval: number;
     ownership: NumberingOwnershipStore;
 }
@@ -103,6 +106,8 @@ export const DEFAULT_SETTINGS: NoteAssistantSettings = {
     myHeadings: DEFAULT_MY_HEADINGS_SETTINGS,
     myFormulas: DEFAULT_MY_FORMULAS_SETTINGS,
     myToc: DEFAULT_TOC_SETTINGS,
+    outline: outlineDefaults,
+    position: readingDefaults,
     refreshInterval: 1000,
     ownership: DEFAULT_OWNERSHIP_STORE,
 };
@@ -158,7 +163,7 @@ function normalizeToc(value: unknown): TocSettings {
     const d = DEFAULT_TOC_SETTINGS;
     const min = boundedInteger(raw.min, d.min, 1, 6);
     return {
-        enabled: booleanValue(raw.enabled, d.enabled),
+        inline: booleanValue(raw.inline, d.inline),
         title: stringValue(raw.title, t('toc.defaultTitle')).replace(/[\r\n]/g, ' '),
         min,
         max: Math.max(min, boundedInteger(raw.max, d.max, 1, 6)),
@@ -239,12 +244,22 @@ export function normalizeSettings(value: unknown): NoteAssistantSettings {
         maxDepth: boundedInteger(rawFormulas.maxDepth, DEFAULT_MY_FORMULAS_SETTINGS.maxDepth, 1, 6),
     };
 
+    const myToc = normalizeToc(root.myToc);
+    const outline = readOptions(outlineDefaults, root.outline);
+    // Older versions gated both features behind myToc.enabled. Persist only their effective states.
+    if (isRecord(root.myToc) && root.myToc.enabled === false) {
+        myToc.inline = false;
+        outline.enabled = false;
+    }
+
     const rawOwnership = isRecord(root.ownership) ? root.ownership : {};
     return {
         dataVersion: 2,
         myHeadings,
         myFormulas,
-        myToc: normalizeToc(root.myToc),
+        myToc,
+        outline,
+        position: readOptions(readingDefaults, root.position),
         myExport: normalizeExport(root.myExport),
         refreshInterval: boundedInteger(root.refreshInterval, DEFAULT_SETTINGS.refreshInterval, 100, 60000),
         ownership: {

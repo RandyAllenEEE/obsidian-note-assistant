@@ -1,5 +1,13 @@
 # Release notes
 
+## 2.1.3
+
+- Enable the sidebar outline and inline tables of contents independently. If you had disabled the old table of contents switch, both stay off after upgrading.
+- Search the outline, locate the current heading, and navigate with the keyboard. You can also rename headings, adjust levels and move sections in Markdown notes.
+- Turn on **Remember reading position** to restore the cursor, selection, scroll position and expanded headings. Opening a specific heading or search result takes priority.
+- Keep the viewport in place when numbering or generated tables of contents change above it.
+- The sidebar outline and reading memory are off by default. Obsidian 1.13.4 or later is still required.
+
 ## 2.1.2
 
 - Export a saved Markdown note on desktop using 17 built-in presets or a trusted custom command. Quick export recalls the last successful preset, folder and layout on each platform.
