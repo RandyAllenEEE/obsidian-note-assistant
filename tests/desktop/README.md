@@ -6,6 +6,7 @@ These opt-in tests use the installed Obsidian executable with an isolated profil
 npm run check
 node tests/desktop/run.cjs reading
 node tests/desktop/run.cjs matrix
+node tests/desktop/run.cjs opening
 node tests/desktop/run.cjs toolbar
 node tests/desktop/run.cjs locate
 node tests/desktop/run.cjs settings
@@ -23,7 +24,9 @@ The structure suite renames a heading through the outline dialog. It checks loca
 
 The adapters suite checks Canvas group membership, selected text and file cards, and navigation to a virtualized row in Bases table, cards and list views. The Kanban check uses a simulated board with two lanes. It does not require the third-party plugin.
 
-The toolbar suite uses mouse and keyboard input to drag the six-stop slider, toggle all branches, fold filtered results, select duplicate matches, dismiss invalid searches, preview and jump. It checks that the first Enter focuses the outline, the second jumps, and filtering leaves saved folds unchanged. Jumping to a matching heading can expand its parents.
+The opening suite holds back the initial Markdown read until the outline has seen the new file. It checks new tabs, reused tabs, splits and reading view without switching away. It also checks notes without headings and unsaved edits.
+
+The toolbar suite checks accessible control names, hover text and slider feedback. It uses mouse and keyboard input to drag the six-stop slider, toggle all branches, fold filtered results, select duplicate matches, dismiss invalid searches, preview and jump. It checks that the first Enter focuses the outline, the second jumps, and filtering leaves saved folds unchanged. Jumping to a matching heading can expand its parents.
 
 The locate suite checks the button to the left of search, the heading menu and the command. It checks centering, duplicate titles, repeated commands, filtered results, branch preservation, automatic expansion, and a reversed selection away from the viewport. It also checks nested PDF bookmarks on the same page and navigation to another page.
 

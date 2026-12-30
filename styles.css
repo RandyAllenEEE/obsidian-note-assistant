@@ -314,7 +314,7 @@ div.number-headings-question {
   white-space: nowrap;
 }
 .na-outline-track:dir(rtl) .slider-value { transform: translateX(50%); }
-.na-outline-track:is(:hover, :has(input:is(:active, :focus-visible))) .slider-value { display: block; }
+.na-outline-track:has(input:is(:active, :focus-visible)) .slider-value { display: block; }
 .na-outline-results { padding-inline-start: var(--size-4-1); }
 .na-outline-results span { margin-inline-end: auto; }
 .na-outline-tree { flex: 1; min-height: 0; overflow: auto; outline: none; }

@@ -1,5 +1,6 @@
 import { ExtraButtonComponent, SliderComponent } from 'obsidian';
 import { t } from '../../i18n/helpers';
+import { labelControl } from './labels';
 
 // The range input owns dragging, touch, keyboard and focus. The six dots only
 // mark its stops, so the slider has one continuous hit area.
@@ -34,7 +35,7 @@ export class OutlineLevels {
         if (n !== this.level) setLevel(n);
       });
     const input = this.slider.sliderEl;
-    input.setAttribute('aria-label', t('outline.sliderLabel'));
+    labelControl(input, t('outline.sliderLabel'));
     // Search can reveal descendants even with the slider at zero. Let a click
     // on that stop fold the results, without resetting manual folds in a note.
     input.onclick = () => { if (this.reapply) setLevel(this.level); };

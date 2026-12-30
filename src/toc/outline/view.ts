@@ -27,6 +27,7 @@ import { section, type Drop, type Operation } from '../core/sections';
 import { editSection } from './edit';
 import { PdfNav, type PdfFile } from './pdf';
 import { OutlineLevels } from './levels';
+import { labelControl } from './labels';
 import { BasesNav, type BasesFileView } from './bases';
 import { CanvasNav, type CanvasFile } from './canvas';
 
@@ -45,6 +46,7 @@ export class OutlineView extends ItemView {
   private renderers?: Component;
   private rev = 0;
   private source = '';
+  private viewData?: string;
   private tree: Branch[] = [];
   private visible: Branch[] = [];
   private lines: number[] = [];
@@ -137,6 +139,7 @@ export class OutlineView extends ItemView {
     this.visible = [];
     this.lines = [];
     this.source = '';
+    this.viewData = undefined;
     this.current = this.selected = -1;
     this.beforeSearch = 0;
     this.searchLevel = undefined;
@@ -203,7 +206,7 @@ export class OutlineView extends ItemView {
         .setPlaceholder(t('outline.searchHint'))
         .setValue(this.query)
         .onChange((value) => this.updateSearch(value));
-      search.inputEl.setAttribute('aria-label', t('outline.find'));
+      labelControl(search.inputEl, t('outline.find'));
       search.inputEl.onkeydown = (e) => this.searchKey(e);
     }
     this.results = el.createDiv('na-outline-results');
@@ -218,18 +221,33 @@ export class OutlineView extends ItemView {
     this.count = this.results.createSpan({ attr: { role: 'status' } });
     this.list = el.createDiv({
       cls: 'na-outline-tree',
-      attr: { role: 'tree', 'aria-label': t('outline.enabled'), tabindex: '0' },
+      attr: { role: 'tree', tabindex: '0' },
     });
+    labelControl(this.list, t('outline.enabled'));
     this.list.onkeydown = (e) => this.key(e);
     this.bind(this.manager.target(this.leaf), true);
   }
   bind(view?: FileView, force = false) {
     if (!this.list || !this.manager.enabled) return;
-    if (!force && this.target === view && this.file === view?.file && this.path === (view?.file?.path || ''))
+    const data = view instanceof MarkdownView ? view.data : undefined;
+    if (!force && this.target === view && this.file === view?.file && this.path === (view?.file?.path || '')) {
+      // A new leaf can announce the file before its editor is populated.
+      // The next workspace event has the same view and file but new text.
+      if (this.md && data !== this.viewData) {
+        const firstLoad = this.viewData == null;
+        this.viewData = data;
+        this.reload().catch(report);
+        // The cached outline may already match, but its first viewport was empty.
+        if (firstLoad) this.track(false, true);
+      }
       return;
+    }
+    // A reused leaf can still contain the previous document during a layout change.
+    const previousText = this.target === view && this.file !== view?.file && data === this.viewData;
     this.release();
     this.target = view;
     this.file = view?.file;
+    this.viewData = data;
     this.endButton.extraSettingsEl.toggle(this.md);
     this.locateButton.extraSettingsEl.toggle(this.md || view?.getViewType() === 'pdf');
     this.path = this.file?.path || '';
@@ -265,7 +283,7 @@ export class OutlineView extends ItemView {
         return;
     }
     if (this.nav) this.addChild(this.nav);
-    this.reload().catch(report);
+    this.reload(previousText).catch(report);
   }
   private defaultLevel() {
     const value =
@@ -276,25 +294,30 @@ export class OutlineView extends ItemView {
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.reload().catch(report), 100);
   }
-  private async reload() {
+  private async reload(previousText = false) {
     const view = this.target,
       file = this.file,
       rev = ++this.rev;
     if (!view || !file || view.file !== file) return;
     let source = '';
-    let rows: Entry[];
+    let rows: Entry[] | undefined;
     if (this.nav) rows = await this.nav.getHeaders();
     else if (this.editable) {
-      source =
-        this.md && view instanceof MarkdownView && view.getMode() === 'source'
-          ? view.editor.getValue()
-          : await this.app.vault.cachedRead(file);
-      rows = markdownRows(source);
+      // An empty string is a valid unsaved note. Only fall back to the file
+      // while the editor is uninitialized or still holds the previous file.
+      const live = this.md && view instanceof MarkdownView && view.getMode() === 'source';
+      source = live && view.data != null && !previousText
+        ? view.editor.getValue()
+        : await this.app.vault.cachedRead(file);
     } else return;
     if (rev !== this.rev || view.file !== file) return;
-    this.source = source;
     const initial = this.defaultLevel();
     const sameDefault = this.initial === initial;
+    if (!rows) {
+      if (sameDefault && source === this.source) return;
+      rows = markdownRows(source);
+    }
+    this.source = source;
     if (!sameDefault) this.initial = this.level = initial;
     if (
       sameDefault &&

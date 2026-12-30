@@ -53,6 +53,23 @@ module.exports = async ({ ev, call, sessionId, assert, sleep, until }) => {
     ['跳到文末', '清空搜索并恢复默认层级', '定位当前标题', 'na-outline-search']);
   assert.equal(await ev("panel.contentEl.querySelectorAll('.na-outline-ticks span').length"), 6);
   assert.equal(await action(), '全部展开');
+  const { root } = await call('DOM.getDocument', {}, sessionId);
+  const hoverLabel = async (selector) => {
+    const p = await point(selector);
+    await send('dispatchMouseEvent', { type: 'mouseMoved', ...p });
+    await sleep(100);
+    return ev(`document.elementFromPoint(${p.x}, ${p.y}).closest('[aria-label]')?.ariaLabel ?? null`);
+  };
+  assert.equal(await hoverLabel(all), '全部展开');
+  for (const [selector, name] of [
+    ['.na-outline-tree', '侧边栏大纲'], [input, '在大纲中搜索'], [slider, '大纲展开层级'],
+  ]) {
+    const { nodeId } = await call('DOM.querySelector', { nodeId: root.nodeId, selector: '.na-outline ' + selector }, sessionId);
+    const { nodes } = await call('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false }, sessionId);
+    assert.equal(nodes[0].name.value, name);
+    assert.equal(await hoverLabel(selector), null, 'no duplicate hover text for ' + name);
+  }
+  assert.equal(await ev("panel.contentEl.querySelector('.slider-value').offsetWidth"), 0);
   await click(all);
   assert.equal(await length(), 6);
   assert.equal(await action(), '全部折叠');
@@ -75,6 +92,7 @@ module.exports = async ({ ev, call, sessionId, assert, sleep, until }) => {
   await mouse('mousePressed', await point(slider, 0.99));
   await mouse('mouseMoved', await point(slider, 0.01));
   await sleep(100);
+  assert(await ev("panel.contentEl.querySelector('.slider-value').offsetWidth > 0"), 'level visible while dragging');
   assert.equal(await length(), 2, 'drag must update before release');
   await mouse('mouseReleased', await point(slider, 0.01));
   await search('Match');
